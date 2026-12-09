@@ -26,7 +26,11 @@
           "fields": [
             "input_visible"
           ],
-          "answer": "No. I cannot see the characters I type in the integrated terminal."
+          "answer": "No. I cannot see the characters I type in the integrated terminal.",
+          "updates": {
+            "input_visible": false,
+            "symptom_summary": "Integrated terminal shows a blinking cursor and hides typed characters."
+          }
         },
         {
           "round": 2,
@@ -36,7 +40,18 @@
             "repro_steps",
             "trigger"
           ],
-          "answer": "I checked again: the affected machine runs Windows x64 6.0.6001 and VS Code 1.108.1. The earlier version numbers were from another machine. On a fresh VS Code installation, the integrated terminal shows a blinking cursor. Typing dir produces no visible characters. Command Prompt outside VS Code accepts the same input."
+          "answer": "I checked again: the affected machine runs Windows x64 6.0.6001 and VS Code 1.108.1. The earlier version numbers were from another machine. On a fresh VS Code installation, the integrated terminal shows a blinking cursor. Typing dir produces no visible characters. Command Prompt outside VS Code accepts the same input.",
+          "updates": {
+            "os_version": "Windows x64 6.0.6001",
+            "vscode_version": "1.108.1",
+            "symptom_summary": "Integrated terminal hides typed characters while external Command Prompt accepts input.",
+            "trigger": "Typing dir in the integrated terminal on a fresh VS Code installation",
+            "repro_steps": [
+              "Open a terminal on a fresh VS Code installation.",
+              "Type dir; the characters remain invisible.",
+              "Compare with external Command Prompt, which accepts the input."
+            ]
+          }
         }
       ]
     },
@@ -63,7 +78,11 @@
           "fields": [
             "input_visible"
           ],
-          "answer": "Yes. I can see every character I type."
+          "answer": "Yes. I can see every character I type.",
+          "updates": {
+            "input_visible": true,
+            "symptom_summary": "Typed characters are visible; command output needs a reproducible trigger."
+          }
         },
         {
           "round": 2,
@@ -73,7 +92,18 @@
             "repro_steps",
             "error_message"
           ],
-          "answer": "PowerShell opens normally and echo prints output. The problem only occurs with my custom NeonPaste extension enabled. Open a PowerShell terminal, run echo READY, then invoke NeonPaste: Insert Marker. All existing output is cleared immediately every time. Disabling NeonPaste or using a clean profile prevents it. No error message is shown."
+          "answer": "PowerShell opens normally and echo prints output. The problem only occurs with my custom NeonPaste extension enabled. Open a PowerShell terminal, run echo READY, then invoke NeonPaste: Insert Marker. All existing output is cleared immediately every time. Disabling NeonPaste or using a clean profile prevents it. No error message is shown.",
+          "updates": {
+            "shell": "PowerShell",
+            "symptom_summary": "The custom NeonPaste extension clears terminal output when Insert Marker is invoked.",
+            "trigger": "NeonPaste: Insert Marker",
+            "error_message": null,
+            "repro_steps": [
+              "Open a PowerShell terminal and run echo READY.",
+              "Invoke NeonPaste: Insert Marker; all output is cleared.",
+              "Disable NeonPaste or use a clean profile; output remains."
+            ]
+          }
         }
       ]
     },
@@ -100,7 +130,10 @@
           "fields": [
             "input_visible"
           ],
-          "answer": "I do not know. I am away from the affected computer."
+          "answer": "I do not know. I am away from the affected computer.",
+          "updates": {
+            "input_visible": null
+          }
         },
         {
           "round": 2,
@@ -108,7 +141,10 @@
             "input_visible",
             "repro_steps"
           ],
-          "answer": "I still cannot access it, so I cannot perform the check or describe what appears."
+          "answer": "I still cannot access it, so I cannot perform the check or describe what appears.",
+          "updates": {
+            "input_visible": null
+          }
         }
       ]
     },
@@ -135,14 +171,22 @@
           "fields": [
             "input_visible"
           ],
-          "answer": "Yes, I can see the characters."
+          "answer": "Yes, I can see the characters.",
+          "updates": {
+            "input_visible": true,
+            "symptom_summary": "Typed characters are visible; command output needs a reproducible trigger."
+          }
         },
         {
           "round": 2,
           "fields": [
             "input_visible"
           ],
-          "answer": "Correction: I checked the affected computer. I cannot see the typed characters. My earlier answer described another computer."
+          "answer": "Correction: I checked the affected computer. I cannot see the typed characters. My earlier answer described another computer.",
+          "updates": {
+            "input_visible": false,
+            "symptom_summary": "Integrated terminal shows a blinking cursor and hides typed characters."
+          }
         },
         {
           "round": 3,
@@ -152,10 +196,21 @@
             "repro_steps",
             "trigger"
           ],
-          "answer": "I checked again: the affected machine runs Windows x64 6.0.6001 and VS Code 1.108.1. The earlier version numbers were from another machine. On a fresh VS Code installation, the integrated terminal shows a blinking cursor. Typing dir produces no visible characters. Command Prompt outside VS Code accepts the same input."
+          "answer": "I checked again: the affected machine runs Windows x64 6.0.6001 and VS Code 1.108.1. The earlier version numbers were from another machine. On a fresh VS Code installation, the integrated terminal shows a blinking cursor. Typing dir produces no visible characters. Command Prompt outside VS Code accepts the same input.",
+          "updates": {
+            "os_version": "Windows x64 6.0.6001",
+            "vscode_version": "1.108.1",
+            "symptom_summary": "Integrated terminal hides typed characters while external Command Prompt accepts input.",
+            "trigger": "Typing dir in the integrated terminal on a fresh VS Code installation",
+            "repro_steps": [
+              "Open a terminal on a fresh VS Code installation.",
+              "Type dir; the characters remain invisible.",
+              "Compare with external Command Prompt, which accepts the input."
+            ]
+          }
         }
       ]
     }
-  ]
+  ],
+  "updates_usage": "Manual field updates are supplied to the scripted graph demo. Model-based extraction uses answer text; reference decisions stay in the separate expected file."
 }
-

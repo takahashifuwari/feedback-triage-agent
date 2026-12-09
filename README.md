@@ -92,7 +92,18 @@ PR 更新和推送 main 后，GitHub Actions 会在 Windows / Linux、Python 3.1
 
 ## 2.0 多轮分流
 
-2.0 支持会话初始化、结构化事实更新和检索查询重建。核心函数见 [conversation.py](conversation.py)，调用方式、判断口径及四组模拟开发场景见 [多轮分流约定](docs/v2-conversation.md)。后续将接入 LangGraph 循环、Gemini 事实提取与页面答复入口；当前网页提供单轮分流。
+2.0 已接入 LangGraph 多轮循环：检索、判断、等待补充、更新事实后继续检索，最终生成待人工确认的交接摘要。会话函数见 [conversation.py](conversation.py)，编排入口见 [workflow.py](workflow.py)，调用方式见 [多轮分流约定](docs/v2-conversation.md)。当前命令行使用模拟判断和人工整理的字段，检查点保存在当前进程内；后续接入 Gemini 逐轮判断、网页答复及 SQLite 持久化。
+
+安装依赖后运行四条模拟路径，查看每轮问题、候选和结束状态：
+
+```bash
+python dialogue_demo.py link
+python dialogue_demo.py new
+python dialogue_demo.py unknown
+python dialogue_demo.py correction
+```
+
+这组演示用于验证循环与暂停恢复，模型效果以真实 Gemini 评估为准。网页当前提供首版单轮分流。
 
 ## 许可证与版本
 
