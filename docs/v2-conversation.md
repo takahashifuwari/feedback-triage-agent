@@ -11,11 +11,11 @@
 | ready_for_review | 已形成关联或新建建议，等待人工确认 | 确认后完成；修改事实则重新判断 |
 | completed | 经办人已确认交接结论 | 当前分流完成 |
 
-动作是系统的判断；状态是会话当前走到哪一步，两者分开保存。用户说“不知道”仍属于已收到答复，但相关事实未解决，不能据此结束分流。
+动作表示系统判断，状态表示会话进度。用户说“不知道”时记录答复，并将相应事实保留在待确认项中。
 
 ## 状态字段
 
-`conversation.py` 使用 Python 标准库 TypedDict 定义可序列化的状态形状。本日定义数据约定，后续在此基础上实现事实更新与 LangGraph 执行。
+`conversation.py` 使用 Python 标准库 TypedDict 定义可序列化的会话状态，并提供创建会话、更新事实和重建查询的函数。每次更新返回独立状态，原始反馈与已保存的历史状态可供追溯。
 
 | 字段 | 约定 |
 | --- | --- |
@@ -23,12 +23,12 @@
 | facts | 最新确认事实；null 表示未知，false 表示用户明确否定，两者不同 |
 | fact_history | 字段、值和来源轮次；保留初始事实以及之后的更正 |
 | turns / round | 逐轮问题、答复原文与事实更新；round 是已提交的答复轮数，首次判断为 0 |
-| answered_question_ids | 标记已收到答复的问题；不能等同于相应字段已明确 |
+| answered_question_ids | 标记本轮答复中已提供字段更新的问题；未知答复计为已答，事实继续待确认 |
 | unresolved_fields | 仍未知或存在冲突、且影响判断的字段；不强求填满所有环境信息 |
 | matches / decision | 仅保留最新候选和本轮决策；问题包含 id、字段、正文、提问原因 |
 | status / handoff_draft | 会话进度与人工可编辑的交接草稿；新一轮判断后按最新事实重新生成 |
 
-每次补充都保存原文，再提取有依据的字段更新；用户明确更正时记录新值，未明确的矛盾继续确认。提问或模型推测不进入已确认事实。同一份答复允许更新多个字段。
+每次补充保存答复原文与已确认的字段更新。用户明确更正时记录新值和来源轮次；当前事实采用最新值，历史保留变化过程。同一份答复可以更新多个字段。部分答复只解除已明确字段的待确认状态，其余项继续保留。
 
 ## 检索与判断
 
@@ -54,6 +54,33 @@
 
 这些场景属于开发集，第七天的新验收集应按关联目标或故障场景分组隔离，不复用本组的题目和答复。已有单轮冻结评估集保持不变。
 
-## 本日与后续实现
+## 核心函数
 
-今天交付状态定义、判断口径和四组开发场景。第二天实现事实更新与查询重建；第三天实现 LangGraph 暂停与恢复；后续再接入真实模型、页面及 SQLite。首版的分流函数、依赖与运行入口保持现有行为。
+| 函数 | 输入与结果 |
+| --- | --- |
+| start_conversation(feedback, thread_id=None) | 保存原始反馈，初始化当前事实与第 0 轮来源记录，创建独立会话 ID |
+| record_answer(state, questions, answer, updates) | 接收问题、答复原文和结构化更新，增加一轮记录，更新待确认项，进入 reviewing 并清空上一轮候选、建议与交接草稿 |
+| build_query(state) | 按最新事实构建 Feedback 格式的检索输入，保留原始编号、链接与首次提交时间 |
+
+`updates` 是已经提取并确认的字段映射，例如 `{"input_visible": False, "shell": "PowerShell"}`。症状更正应同步提供新的 `symptom_summary`。自然语言事实提取将在 Gemini 接入阶段实现。
+
+查询文本组合最新症状、环境、报错、复现步骤和触发条件；输入可见性分别写为 visible 或 invisible。查询的 title 为空，检索文本集中在 symptom_summary，原始标题保存在 original_feedback 中。接收新答复后，下一轮使用最新查询重新检索。
+
+```python
+from conversation import start_conversation, record_answer, build_query
+from triage import retrieve
+
+state = start_conversation(feedback)
+questions = [{
+    "id": "q1", "field": "input_visible",
+    "text": "Can you see the characters you type?",
+    "reason": "Distinguish hidden input from missing command output.",
+}]
+state = record_answer(state, questions, "No, the typed characters are invisible.", {
+    "input_visible": False,
+    "symptom_summary": "The integrated terminal hides typed characters.",
+})
+matches = retrieve(build_query(state), candidates)
+```
+
+`feedback` 与 `candidates` 使用原有工单数据格式。该调用链用于验证事实更新和重新检索；LangGraph 将在此基础上接入等待答复与循环路由。
