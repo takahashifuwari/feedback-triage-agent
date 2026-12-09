@@ -1,0 +1,161 @@
+{
+  "purpose": "development_only",
+  "initial_feedback_source": "eval/dev_queries.json#293585",
+  "answer_provenance": "All follow-up answers are manually simulated, including invented extension and environment corrections; they are not historical reporter statements.",
+  "scenarios": [
+    {
+      "scenario_id": "dev-link",
+      "feedback": {
+        "issue_number": 293585,
+        "created_at": "2026-02-07T05:39:17Z",
+        "source_url": "https://github.com/microsoft/vscode/issues/293585",
+        "title": "Integrated terminal opens but shows no command output",
+        "symptom_summary": "The integrated terminal opens and remains blank when the reporter tries to run a command. The report does not say whether keystrokes are visible.",
+        "os_version": "Windows x64 6.2.9200",
+        "vscode_version": "1.79.2",
+        "shell": null,
+        "error_message": null,
+        "repro_steps": [
+          "Open a project in VS Code.",
+          "Open a new integrated terminal and try a command such as dir."
+        ]
+      },
+      "answer_cards": [
+        {
+          "round": 1,
+          "fields": [
+            "input_visible"
+          ],
+          "answer": "No. I cannot see the characters I type in the integrated terminal."
+        },
+        {
+          "round": 2,
+          "fields": [
+            "os_version",
+            "vscode_version",
+            "repro_steps",
+            "trigger"
+          ],
+          "answer": "I checked again: the affected machine runs Windows x64 6.0.6001 and VS Code 1.108.1. The earlier version numbers were from another machine. On a fresh VS Code installation, the integrated terminal shows a blinking cursor. Typing dir produces no visible characters. Command Prompt outside VS Code accepts the same input."
+        }
+      ]
+    },
+    {
+      "scenario_id": "dev-new",
+      "feedback": {
+        "issue_number": 293585,
+        "created_at": "2026-02-07T05:39:17Z",
+        "source_url": "https://github.com/microsoft/vscode/issues/293585",
+        "title": "Integrated terminal opens but shows no command output",
+        "symptom_summary": "The integrated terminal opens and remains blank when the reporter tries to run a command. The report does not say whether keystrokes are visible.",
+        "os_version": "Windows x64 6.2.9200",
+        "vscode_version": "1.79.2",
+        "shell": null,
+        "error_message": null,
+        "repro_steps": [
+          "Open a project in VS Code.",
+          "Open a new integrated terminal and try a command such as dir."
+        ]
+      },
+      "answer_cards": [
+        {
+          "round": 1,
+          "fields": [
+            "input_visible"
+          ],
+          "answer": "Yes. I can see every character I type."
+        },
+        {
+          "round": 2,
+          "fields": [
+            "trigger",
+            "shell",
+            "repro_steps",
+            "error_message"
+          ],
+          "answer": "PowerShell opens normally and echo prints output. The problem only occurs with my custom NeonPaste extension enabled. Open a PowerShell terminal, run echo READY, then invoke NeonPaste: Insert Marker. All existing output is cleared immediately every time. Disabling NeonPaste or using a clean profile prevents it. No error message is shown."
+        }
+      ]
+    },
+    {
+      "scenario_id": "dev-unknown",
+      "feedback": {
+        "issue_number": 293585,
+        "created_at": "2026-02-07T05:39:17Z",
+        "source_url": "https://github.com/microsoft/vscode/issues/293585",
+        "title": "Integrated terminal opens but shows no command output",
+        "symptom_summary": "The integrated terminal opens and remains blank when the reporter tries to run a command. The report does not say whether keystrokes are visible.",
+        "os_version": "Windows x64 6.2.9200",
+        "vscode_version": "1.79.2",
+        "shell": null,
+        "error_message": null,
+        "repro_steps": [
+          "Open a project in VS Code.",
+          "Open a new integrated terminal and try a command such as dir."
+        ]
+      },
+      "answer_cards": [
+        {
+          "round": 1,
+          "fields": [
+            "input_visible"
+          ],
+          "answer": "I do not know. I am away from the affected computer."
+        },
+        {
+          "round": 2,
+          "fields": [
+            "input_visible",
+            "repro_steps"
+          ],
+          "answer": "I still cannot access it, so I cannot perform the check or describe what appears."
+        }
+      ]
+    },
+    {
+      "scenario_id": "dev-correction",
+      "feedback": {
+        "issue_number": 293585,
+        "created_at": "2026-02-07T05:39:17Z",
+        "source_url": "https://github.com/microsoft/vscode/issues/293585",
+        "title": "Integrated terminal opens but shows no command output",
+        "symptom_summary": "The integrated terminal opens and remains blank when the reporter tries to run a command. The report does not say whether keystrokes are visible.",
+        "os_version": "Windows x64 6.2.9200",
+        "vscode_version": "1.79.2",
+        "shell": null,
+        "error_message": null,
+        "repro_steps": [
+          "Open a project in VS Code.",
+          "Open a new integrated terminal and try a command such as dir."
+        ]
+      },
+      "answer_cards": [
+        {
+          "round": 1,
+          "fields": [
+            "input_visible"
+          ],
+          "answer": "Yes, I can see the characters."
+        },
+        {
+          "round": 2,
+          "fields": [
+            "input_visible"
+          ],
+          "answer": "Correction: I checked the affected computer. I cannot see the typed characters. My earlier answer described another computer."
+        },
+        {
+          "round": 3,
+          "fields": [
+            "os_version",
+            "vscode_version",
+            "repro_steps",
+            "trigger"
+          ],
+          "answer": "I checked again: the affected machine runs Windows x64 6.0.6001 and VS Code 1.108.1. The earlier version numbers were from another machine. On a fresh VS Code installation, the integrated terminal shows a blinking cursor. Typing dir produces no visible characters. Command Prompt outside VS Code accepts the same input."
+        }
+      ]
+    }
+  ]
+}
+
