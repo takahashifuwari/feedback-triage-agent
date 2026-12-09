@@ -43,6 +43,8 @@
 
 输入存放在 `eval/dialogue_dev_queries.json`，预期结果独立存放在 `eval/dialogue_dev_expected.json`。输入中的 answer_cards 是人工可提供的答复卡片，不是整包发送给模型的上下文。后续回放仅按实际问题释放相关答复；参考动作、目标编号和预期状态不进入模型输入。
 
+`answer_cards.updates` 保存人工整理的字段更新，供命令行模拟直接恢复图执行。Gemini 接入时从实际答复原文提取字段，`updates` 可用于开发核对。模拟判断器只演示路由，最终动作正确性由独立评估检查。
+
 | 场景 | 初始判断 | 补充路径 | 预期结果 |
 | --- | --- | --- | --- |
 | dev-link | 先确认输入是否可见 | 键入不可见，再核对干净环境及外部终端表现，并更正环境版本 | 建议关联 #288707，等待经办人确认 |
@@ -83,4 +85,37 @@ state = record_answer(state, questions, "No, the typed characters are invisible.
 matches = retrieve(build_query(state), candidates)
 ```
 
-`feedback` 与 `candidates` 使用原有工单数据格式。该调用链用于验证事实更新和重新检索；LangGraph 将在此基础上接入等待答复与循环路由。
+`feedback` 与 `candidates` 使用原有工单数据格式。该调用链用于验证事实更新和重新检索。
+
+## LangGraph 循环
+
+`workflow.build_graph(candidates, reviewer, checkpointer=None)` 编译四个节点：search 检索、decide 判断、await_answer 等待答复、handoff 生成交接摘要。reviewer 接收当前 ConversationState，返回 Decision；模型接入使用同一接口。
+
+```mermaid
+flowchart TD
+    A[重新检索] --> B[判断]
+    B -->|需要补充| C[暂停等待答复]
+    C -->|恢复并更新事实| A
+    B -->|关联或新建| D[生成交接摘要]
+```
+
+判断结果是 request_info 时，将状态保存为 waiting_for_info 并调用 interrupt 返回问题。调用方使用相同 thread_id，通过 Command(resume=...) 提供答复和字段更新。事实更新在 interrupt 返回后执行，每次答复增加一轮；等待期间保持暂停，收到补充后重新检索。
+
+```python
+from langgraph.types import Command
+from workflow import build_graph
+
+state = start_conversation(feedback)
+config = {"configurable": {"thread_id": state["thread_id"]}}
+graph = build_graph(candidates, reviewer)
+result = graph.invoke(state, config)
+# 当 result 包含 __interrupt__ 时，展示其中的 questions 并收集答复。
+result = graph.invoke(Command(resume={
+    "answer": "The typed characters are invisible.",
+    "updates": {"input_visible": False},
+}), config)
+```
+
+默认使用 InMemorySaver，复用同一个 graph 和 thread_id 可在当前进程内继续会话；后续通过 checkpointer 参数接入 SQLite。产生关联或新建建议后，图生成 handoff_draft 并结束本次执行，状态为 ready_for_review，供经办人确认。
+
+关联编号通过现有 validate_action 核对本轮候选。unknown 演示保留 waiting_for_info；link、new 和 correction 演示生成 ready_for_review。循环测试可执行 `python -m unittest discover -s tests -p test_workflow.py -v`。
