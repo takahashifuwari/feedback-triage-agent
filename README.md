@@ -92,7 +92,7 @@ PR 更新和推送 main 后，GitHub Actions 会在 Windows / Linux、Python 3.1
 
 ## 2.0 多轮分流
 
-2.0 将支持追问、补充事实后重新检索，以及关联／新建建议的人工确认。状态定义见 [conversation.py](conversation.py)，判断口径和四组模拟开发场景见 [多轮分流约定](docs/v2-conversation.md)。当前交付数据约定与场景，运行入口仍为首版单轮流程；后续按事实更新、会话循环、模型与页面逐步实现。
+2.0 支持会话初始化、结构化事实更新和检索查询重建。核心函数见 [conversation.py](conversation.py)，调用方式、判断口径及四组模拟开发场景见 [多轮分流约定](docs/v2-conversation.md)。后续将接入 LangGraph 循环、Gemini 事实提取与页面答复入口；当前网页提供单轮分流。
 
 ## 许可证与版本
 
