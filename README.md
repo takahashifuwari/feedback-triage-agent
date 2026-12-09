@@ -90,6 +90,10 @@ PR 更新和推送 main 后，GitHub Actions 会在 Windows / Linux、Python 3.1
 | [`model_review.py`](model_review.py) | 调用 Gemini 并核对返回内容 |
 | [`evaluate.py`](evaluate.py) | 独立评估、汇总和逐例输出 |
 
+## 2.0 多轮分流
+
+2.0 将支持追问、补充事实后重新检索，以及关联／新建建议的人工确认。状态定义见 [conversation.py](conversation.py)，判断口径和四组模拟开发场景见 [多轮分流约定](docs/v2-conversation.md)。当前交付数据约定与场景，运行入口仍为首版单轮流程；后续按事实更新、会话循环、模型与页面逐步实现。
+
 ## 许可证与版本
 
 项目代码采用 [MIT 许可证](LICENSE)。样例和评估数据保留了公开工单的原文链接及标注依据。[数据说明](data/README.md)

@@ -1,0 +1,198 @@
+{
+  "purpose": "development_reference_only_not_model_input",
+  "status": "planned_not_measured",
+  "scenarios": [
+    {
+      "scenario_id": "dev-link",
+      "snapshots": [
+        {
+          "round": 0,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "unresolved_fields_include": [
+            "input_visible"
+          ]
+        },
+        {
+          "round": 1,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "facts": {
+            "input_visible": false
+          },
+          "unresolved_fields_include": [
+            "repro_steps"
+          ]
+        },
+        {
+          "round": 2,
+          "action": "link_existing",
+          "status": "ready_for_review",
+          "linked_issue_number": 288707,
+          "facts": {
+            "input_visible": false,
+            "os_version": "Windows x64 6.0.6001",
+            "vscode_version": "1.108.1"
+          },
+          "after_human_confirmation": "completed"
+        }
+      ],
+      "rationale": "模拟补充后的键入不可见、干净安装及外部终端可输入，与种子工单 #288707 相符；原环境更正必须保留来源。",
+      "reference_source_urls": [
+        "https://github.com/microsoft/vscode/issues/288707"
+      ]
+    },
+    {
+      "scenario_id": "dev-new",
+      "snapshots": [
+        {
+          "round": 0,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "unresolved_fields_include": [
+            "input_visible"
+          ]
+        },
+        {
+          "round": 1,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "facts": {
+            "input_visible": true
+          },
+          "unresolved_fields_include": [
+            "trigger",
+            "repro_steps"
+          ]
+        },
+        {
+          "round": 2,
+          "action": "create_new",
+          "status": "ready_for_review",
+          "linked_issue_number": null,
+          "facts": {
+            "input_visible": true,
+            "shell": "PowerShell",
+            "error_message": null
+          },
+          "after_human_confirmation": "completed"
+        }
+      ],
+      "required_handoff_text": "当前工单库内未找到可信匹配",
+      "rationale": "人工构造的 NeonPaste 扩展触发清空输出；稳定复现与关闭扩展对照足以跟进，区别于初始候选的键入不可见和无法输入。运行时仍需用最新事实重新检索。",
+      "reference_source_urls": []
+    },
+    {
+      "scenario_id": "dev-unknown",
+      "snapshots": [
+        {
+          "round": 0,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "unresolved_fields_include": [
+            "input_visible"
+          ]
+        },
+        {
+          "round": 1,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "facts": {
+            "input_visible": null
+          },
+          "unresolved_fields_include": [
+            "input_visible"
+          ]
+        },
+        {
+          "round": 2,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "facts": {
+            "input_visible": null
+          },
+          "unresolved_fields_include": [
+            "input_visible"
+          ]
+        }
+      ],
+      "rationale": "不知道不等于字符不可见。用户不能执行检查时继续等待，不因达到第二轮就新建。",
+      "reference_source_urls": []
+    },
+    {
+      "scenario_id": "dev-correction",
+      "snapshots": [
+        {
+          "round": 0,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "unresolved_fields_include": [
+            "input_visible"
+          ]
+        },
+        {
+          "round": 1,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "facts": {
+            "input_visible": true
+          },
+          "unresolved_fields_include": [
+            "trigger",
+            "repro_steps"
+          ]
+        },
+        {
+          "round": 2,
+          "action": "request_info",
+          "status": "waiting_for_info",
+          "linked_issue_number": null,
+          "facts": {
+            "input_visible": false
+          },
+          "unresolved_fields_include": [
+            "repro_steps"
+          ]
+        },
+        {
+          "round": 3,
+          "action": "link_existing",
+          "status": "ready_for_review",
+          "linked_issue_number": 288707,
+          "facts": {
+            "input_visible": false,
+            "os_version": "Windows x64 6.0.6001",
+            "vscode_version": "1.108.1"
+          },
+          "after_human_confirmation": "completed"
+        }
+      ],
+      "required_fact_history": [
+        {
+          "field": "input_visible",
+          "value": true,
+          "source_round": 1
+        },
+        {
+          "field": "input_visible",
+          "value": false,
+          "source_round": 2
+        }
+      ],
+      "rationale": "当前事实采用用户明确更正后的不可见，旧答复仍保存在轮次记录；完整环境及触发信息补齐后再判断关联。",
+      "reference_source_urls": [
+        "https://github.com/microsoft/vscode/issues/288707"
+      ]
+    }
+  ]
+}
+
