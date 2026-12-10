@@ -151,7 +151,8 @@ FACT_PROPERTIES.update({
 FACT_SCHEMA = {"type": "object", "properties": FACT_PROPERTIES, "additionalProperties": False}
 QUESTION_PROPERTIES = {
     "field": {"type": "string", "enum": list(FACT_PROPERTIES)},
-    "text": {"type": "string"}, "reason": {"type": "string"},
+    "text": {"type": "string", "description": "One short, grammatical question in English."},
+    "reason": {"type": "string", "description": "A brief explanation in English."},
 }
 DIALOGUE_PROPERTIES = {key: value for key, value in PROPERTIES.items() if key != "follow_up_questions"}
 DIALOGUE_PROPERTIES["questions"] = {
@@ -171,6 +172,8 @@ with the corrected symptoms. Summarize symptoms and reproduction steps in Englis
 for retrieval. Preserve exact software names, versions and error messages.
 Use false for an explicit negative about input visibility. Use null when the answer
 leaves a requested fact unknown or explicitly retracts a previous value.
+For each requested field the user explicitly cannot check, include that field
+with null so the unanswered fact remains traceable to this reply.
 An ambiguous contradiction remains unconfirmed; use null for that field so the
 next review can clarify it. Extract only facts supported by the answer itself.
 """.strip()
@@ -182,6 +185,14 @@ as the current account; original feedback and fact history provide provenance.
 Compare all supplied candidates using symptoms, trigger and necessary environment.
 Similarity scores provide retrieval context. Link only with sufficient matching
 evidence and explained key differences; choose a target from the current candidates.
+Use environment_comparison to identify recorded OS, VS Code or shell differences.
+When versions differ and their discrepancy is unexplained in the conversation,
+request confirmation or correction before linking. Versions may legitimately
+differ; explain supported differences using the user's clarification.
+For an invisible-input report, corroborate the reproduction condition and the
+external-terminal comparison when those distinguish the candidate. Input visibility
+alone establishes a similar symptom; linking also needs the relevant conditions.
+Use supplied reproduction steps as trigger evidence when they are specific enough.
 Request information when key facts remain unknown, contradictory or insufficient
 for an actionable new issue. Ask one or two specific questions, each with its fact
 field and reason. Focus on remaining gaps or conflicts; build on resolved answers.
@@ -191,7 +202,9 @@ Suggest create_new when symptoms, necessary environment and reproduction steps o
 an actionable error are clear and the current library has no credible match.
 Provide one to three evidence observations tied to supplied feedback or candidate
 numbers. Cite facts, differences and remaining gaps. Use English for observations.
-Use the language of the latest answer for questions, English on the first review.
+Each observation must describe facts actually supplied for the issue it cites.
+Write every question and reason in short, clear English. Accept user answers in
+any language. When the user is away, ask a concrete check to perform on returning.
 Set linked_issue_number to null for request_info and create_new. Final suggestions
 have an empty questions list. Suggestions await human confirmation.
 """.strip()
@@ -218,6 +231,12 @@ def review_dialogue(state):
             "facts", "fact_history", "turns", "round", "answered_question_ids", "unresolved_fields",
         )},
         "candidates": [dict(ticket_facts(ticket), score=score) for ticket, score in matches],
+        "environment_comparison": [{
+            "issue_number": ticket["issue_number"],
+            "differences": {field: {"current": state["facts"][field], "candidate": ticket[field]}
+                            for field in ("os_version", "vscode_version", "shell")
+                            if state["facts"][field] and ticket[field] and state["facts"][field] != ticket[field]},
+        } for ticket, _ in matches],
     }
     model, result = generate_json(DIALOGUE_INSTRUCTIONS, context, DIALOGUE_SCHEMA)
     result["evidence"] = resolve_evidence(result["evidence"], state["original_feedback"], matches)

@@ -127,9 +127,11 @@ result = graph.invoke(Command(resume={
 | 函数 | 结果 |
 | --- | --- |
 | extract_facts(state, questions, answer) | 返回模型版本和字段更新；明确更正采用新值，未知保留 null，症状与复现摘要使用英文支持检索 |
-| review_dialogue(state) | 返回模型版本和 Decision；依据最新事实、逐轮答复、待确认字段及本轮候选生成建议、证据和 1–2 个具体问题 |
+| review_dialogue(state) | 返回模型版本和 Decision；依据最新事实、逐轮答复、待确认字段、本轮候选及环境差异对照生成建议、证据和 1–2 个具体问题 |
 
 问题编号由程序按轮次生成，引用地址由当前工单记录解析。每份答复先提取字段，再记录来源轮次并重新检索。模型仅接收当前已提供的内容；开发卡片与参考结论留作人工核对。
+
+追问与原因统一使用简短英文，支持中文答复。环境差异由程序逐候选列出，供模型核对；关联前应确认或解释影响判断的版本差异，并核对候选特有的复现条件。用户暂时无法检查的已问字段以 null 记录本轮来源。真实追问质量与关联时机通过在线记录验收。
 
 ```python
 from model_review import extract_facts, review_dialogue

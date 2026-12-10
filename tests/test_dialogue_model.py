@@ -69,6 +69,10 @@ class DialogueModelTest(unittest.TestCase):
         self.assertEqual(context["answered_question_ids"], ["q1"])
         self.assertEqual(context["fact_history"][-1]["source_round"], 1)
         self.assertEqual(len(context["candidates"]), 3)
+        comparisons = {row["issue_number"]: row["differences"] for row in context["environment_comparison"]}
+        self.assertEqual(comparisons[288707]["vscode_version"], {"current": "1.79.2", "candidate": "1.108.1"})
+        self.assertEqual(comparisons[288707]["os_version"], {"current": "Windows x64 6.2.9200", "candidate": "Windows x64 6.0.6001"})
+        self.assertEqual(comparisons[285493], {})
         self.assertTrue(all("source_url" not in row for row in context["candidates"]))
         self.assertNotIn("answer_cards", json.dumps(context))
         self.assertNotIn("expected_action", json.dumps(context))
