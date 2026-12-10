@@ -8,7 +8,7 @@ from conversation import ConversationState, build_query, record_answer
 from triage import retrieve, validate_action
 
 
-def build_graph(candidates, reviewer, checkpointer=None):
+def build_graph(candidates, reviewer, checkpointer=None, extractor=None):
     """Compile a loop using a reviewer(state) -> Decision and a checkpoint store."""
     def search(state):
         return {"matches": [
@@ -32,7 +32,8 @@ def build_graph(candidates, reviewer, checkpointer=None):
     def await_answer(state):
         questions = state["decision"]["questions"]
         response = interrupt({"questions": questions})
-        return record_answer(state, questions, response["answer"], response["updates"])
+        updates = extractor(state, questions, response["answer"]) if extractor else response["updates"]
+        return record_answer(state, questions, response["answer"], updates)
 
     def handoff(state):
         decision = state["decision"]

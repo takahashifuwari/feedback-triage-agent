@@ -92,7 +92,15 @@ PR 更新和推送 main 后，GitHub Actions 会在 Windows / Linux、Python 3.1
 
 ## 2.0 多轮分流
 
-2.0 已接入 LangGraph 多轮循环：检索、判断、等待补充、更新事实后继续检索，最终生成待人工确认的交接摘要。会话函数见 [conversation.py](conversation.py)，编排入口见 [workflow.py](workflow.py)，调用方式见 [多轮分流约定](docs/v2-conversation.md)。当前命令行使用模拟判断和人工整理的字段，检查点保存在当前进程内；后续接入 Gemini 逐轮判断、网页答复及 SQLite 持久化。
+2.0 命令行支持 Gemini 多轮分流：检索、判断、等待答复、提取最新事实后重新检索，形成关联或新建建议与交接摘要。会话函数见 [conversation.py](conversation.py)，编排入口见 [workflow.py](workflow.py)，调用方式见 [多轮分流约定](docs/v2-conversation.md)。检查点保存在当前进程内；网页答复与 SQLite 持久化按后续计划接入。
+
+在同一终端设置 `GEMINI_API_KEY` 后启动主案例，根据实际问题逐轮输入答复：
+
+```bash
+python dialogue.py 293585
+```
+
+输入 `/quit` 保存记录并退出。每次运行将逐轮状态、事实来源、模型版本、调用次数和耗时写入本地 `runs/`；也可通过 `--output runs/my-dialogue.json` 指定位置。请求失败时可输入 `y` 重试当前检查点，沿用已提交的答复。JSON 用于查看和验收，重启恢复将在 SQLite 阶段接入。
 
 安装依赖后运行四条模拟路径，查看每轮问题、候选和结束状态：
 
@@ -103,7 +111,7 @@ python dialogue_demo.py unknown
 python dialogue_demo.py correction
 ```
 
-这组演示用于验证循环与暂停恢复，模型效果以真实 Gemini 评估为准。网页当前提供首版单轮分流。
+这组演示用于验证循环与暂停恢复。真实 Gemini 效果通过 `dialogue.py` 在线运行检查，完整多轮验收集按评估阶段执行。网页当前提供首版单轮分流。
 
 ## 许可证与版本
 

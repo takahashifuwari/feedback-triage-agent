@@ -64,7 +64,7 @@
 | record_answer(state, questions, answer, updates) | 接收问题、答复原文和结构化更新，增加一轮记录，更新待确认项，进入 reviewing 并清空上一轮候选、建议与交接草稿 |
 | build_query(state) | 按最新事实构建 Feedback 格式的检索输入，保留原始编号、链接与首次提交时间 |
 
-`updates` 是已经提取并确认的字段映射，例如 `{"input_visible": False, "shell": "PowerShell"}`。症状更正应同步提供新的 `symptom_summary`。自然语言事实提取将在 Gemini 接入阶段实现。
+`updates` 是已经提取并确认的字段映射，例如 `{"input_visible": False, "shell": "PowerShell"}`。症状更正应同步提供新的 `symptom_summary`。Gemini 入口通过 `extract_facts` 从答复原文提取字段。
 
 查询文本组合最新症状、环境、报错、复现步骤和触发条件；输入可见性分别写为 visible 或 invisible。查询的 title 为空，检索文本集中在 symptom_summary，原始标题保存在 original_feedback 中。接收新答复后，下一轮使用最新查询重新检索。
 
@@ -89,7 +89,7 @@ matches = retrieve(build_query(state), candidates)
 
 ## LangGraph 循环
 
-`workflow.build_graph(candidates, reviewer, checkpointer=None)` 编译四个节点：search 检索、decide 判断、await_answer 等待答复、handoff 生成交接摘要。reviewer 接收当前 ConversationState，返回 Decision；模型接入使用同一接口。
+`workflow.build_graph(candidates, reviewer, checkpointer=None, extractor=None)` 编译四个节点：search 检索、decide 判断、await_answer 等待答复、handoff 生成交接摘要。reviewer 接收当前 ConversationState，返回 Decision；extractor 接收当前状态、问题和答复原文，返回事实更新。模拟调用直接传入 updates，Gemini 调用通过 extractor 提取。
 
 ```mermaid
 flowchart TD
@@ -119,3 +119,34 @@ result = graph.invoke(Command(resume={
 默认使用 InMemorySaver，复用同一个 graph 和 thread_id 可在当前进程内继续会话；后续通过 checkpointer 参数接入 SQLite。产生关联或新建建议后，图生成 handoff_draft 并结束本次执行，状态为 ready_for_review，供经办人确认。
 
 关联编号通过现有 validate_action 核对本轮候选。unknown 演示保留 waiting_for_info；link、new 和 correction 演示生成 ready_for_review。循环测试可执行 `python -m unittest discover -s tests -p test_workflow.py -v`。
+
+## Gemini 自然语言续答
+
+`model_review.py` 共用首版的 Gemini 请求与结构化输出接口：
+
+| 函数 | 结果 |
+| --- | --- |
+| extract_facts(state, questions, answer) | 返回模型版本和字段更新；明确更正采用新值，未知保留 null，症状与复现摘要使用英文支持检索 |
+| review_dialogue(state) | 返回模型版本和 Decision；依据最新事实、逐轮答复、待确认字段及本轮候选生成建议、证据和 1–2 个具体问题 |
+
+问题编号由程序按轮次生成，引用地址由当前工单记录解析。每份答复先提取字段，再记录来源轮次并重新检索。模型仅接收当前已提供的内容；开发卡片与参考结论留作人工核对。
+
+```python
+from model_review import extract_facts, review_dialogue
+
+graph = build_graph(candidates, lambda state: review_dialogue(state)[1],
+                    extractor=lambda state, questions, answer: extract_facts(state, questions, answer)[1])
+result = graph.invoke(state, config)
+result = graph.invoke(Command(resume={"answer": "The typed characters are invisible."}), config)
+```
+
+设置 `GEMINI_API_KEY` 后执行 `python dialogue.py 293585`。主案例可用以下人工模拟事实验收，逐次提供与实际问题相关的信息：
+
+1. 集成终端里的输入字符不可见。
+2. 更正受影响机器环境为 Windows x64 6.0.6001、VS Code 1.108.1；干净安装后打开终端并键入 dir，字符仍不可见，外部 Command Prompt 接受同样输入。
+
+这些答复沿用开发场景的人工模拟设定。核对追问是否围绕剩余缺项、事实是否正确提取、补充后候选是否重排，以及充分证据后是否建议关联 #288707。真实动作以实际运行记录为准。
+
+程序默认保存 `runs/dialogue-<thread_id>.json`，包含每轮完成状态、最终检查点、模型版本与每次调用耗时。`/quit` 保存后退出；模型失败时可输入 `y`，通过 `graph.invoke(None, config)` 重试检查点中的失败节点。提取失败保留已提交答复；判断失败保留已经更新的事实，重试继续本轮处理。进程内重试和未知答复由自动测试覆盖。
+
+`runs/`、本地密钥文件和 Python 缓存由 Git 忽略。
