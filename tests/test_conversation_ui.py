@@ -141,8 +141,10 @@ class ConversationPageTest(unittest.TestCase):
             self.assertEqual(call.call_count, 2)
 
     def test_drafts_survive_switching_conversations(self):
-        with patch("model_review.generate_json", side_effect=[("test", finish()), ("test", ask())]):
+        responses = [ask("trigger"), {"trigger": "NeonPaste clears output", "repro_steps": ["Run Insert Marker"]}, finish(), ask()]
+        with patch("model_review.generate_json", side_effect=[("test", row) for row in responses]):
             app = start()
+            answer(app, "NeonPaste clears output when I run Insert Marker.")
             first = app.session_state["active_conversation"]
             app.text_area(key=f"handoff_{first}").set_value("Keep this edited draft").run()
             button(app, "Run triage").click().run()
@@ -179,16 +181,34 @@ class ConversationPageTest(unittest.TestCase):
         app.text_area[0].set_value("Magenta saxophone.")
         app.text_area[1].set_value("Start the extension.\nInvoke its command.")
         app.radio[1].set_value("Gemini")
-        with patch("model_review.generate_json", return_value=("test", decision)) as call:
+        initial = ask("trigger")
+        initial["evidence"][0]["issue_number"] = 0
+        responses = [initial, {"trigger": "NeonPaste clears output", "repro_steps": ["Run Insert Marker"]}, decision]
+        with patch("model_review.generate_json", side_effect=[("test", row) for row in responses]) as call:
             button(app, "Run triage").click().run()
+            answer(app, "NeonPaste clears output when Insert Marker runs.")
             self.assertFalse(app.exception)
             self.assertEqual(active(app)[1]["original_feedback"]["issue_number"], 0)
             self.assertEqual(active(app)[1]["status"], "ready_for_review")
             self.assertIn("Suggest a new issue", [item.value for item in app.subheader])
             button(app, "Confirm handoff").click().run()
-            self.assertEqual(call.call_count, 1)
+            self.assertEqual(call.call_count, 3)
         self.assertFalse(app.exception)
         self.assertEqual(active(app)[1]["status"], "completed")
+
+    def test_premature_new_suggestion_keeps_the_reply_form_open(self):
+        premature = {"action": "create_new", "linked_issue_number": None,
+                     "evidence": [{"issue_number": 288707, "observation": "Similar symptom with a different version."}],
+                     "questions": []}
+        responses = [ask(), {"input_visible": False}, premature]
+        with patch("model_review.generate_json", side_effect=[("test", row) for row in responses]):
+            app = start()
+            answer(app, "字符不可见，只能看到光标闪烁。")
+        self.assertFalse(app.exception)
+        self.assertEqual(active(app)[1]["status"], "waiting_for_info")
+        self.assertIn("Ask for more information", [item.value for item in app.subheader])
+        self.assertTrue(any(item.label == "Your answer" for item in app.text_area))
+        self.assertFalse(any(item.label == "Confirm handoff" for item in app.button))
 
     def test_offline_retry_uses_latest_confirmed_facts(self):
         responses = [("test", ask()), ("test", {"input_visible": False}), RuntimeError("review unavailable")]
