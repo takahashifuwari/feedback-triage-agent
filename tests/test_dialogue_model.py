@@ -142,6 +142,63 @@ class DialogueModelTest(unittest.TestCase):
         self.assertEqual(result["round"], 0)
         self.assertEqual(result["status"], "ready_for_review")
 
+    def test_premature_new_suggestion_waits_through_unknown_then_links(self):
+        premature = {"action": "create_new", "linked_issue_number": None,
+                     "evidence": [{"issue_number": 288707,
+                                   "observation": "Candidate has invisible input but a different VS Code version."}],
+                     "questions": []}
+        responses = [question(), {"input_visible": False}, premature,
+                     {"os_version": None, "vscode_version": None}, premature,
+                     {"os_version": "Windows x64 6.0.6001", "vscode_version": "1.108.1",
+                      "trigger": "Fresh installation; external Command Prompt works"}, linked()]
+        with patch("model_review.generate_json", side_effect=[("test", row) for row in responses]):
+            graph = self.graph()
+            graph.invoke(self.state, self.config)
+            waiting = graph.invoke(Command(resume={"answer": "Typed characters are invisible."}), self.config)
+            self.assertEqual(waiting["status"], "waiting_for_info")
+            self.assertEqual(waiting["decision"]["action"], "request_info")
+            self.assertEqual([q["field"] for q in waiting["decision"]["questions"]], ["os_version", "vscode_version"])
+            unknown = graph.invoke(Command(resume={"answer": "I cannot check either version."}), self.config)
+            self.assertEqual(unknown["status"], "waiting_for_info")
+            self.assertEqual(unknown["handoff_draft"], "")
+            final = graph.invoke(Command(resume={"answer": "Corrected environment and fresh-install reproduction confirmed."}), self.config)
+        self.assertEqual(final["decision"]["linked_issue_number"], 288707)
+        self.assertEqual(final["status"], "ready_for_review")
+
+    def test_new_suggestion_still_needs_specific_behavior_when_environment_matches(self):
+        target = next(ticket for ticket in self.candidates if ticket["issue_number"] == 288707)
+        feedback = dict(target, issue_number=293585, created_at=self.state["original_feedback"]["created_at"])
+        state = start_conversation(feedback, "online-test")
+        state["facts"]["input_visible"] = False
+        new = {"action": "create_new", "linked_issue_number": None,
+               "evidence": [{"issue_number": 293585, "observation": "Reported invisible characters."}], "questions": []}
+        with patch("model_review.generate_json", return_value=("test", new)):
+            result = self.graph().invoke(state, self.config)
+        self.assertEqual(result["status"], "waiting_for_info")
+        self.assertEqual(result["decision"]["questions"][0]["field"], "trigger")
+
+    def test_new_suggestion_with_trigger_still_confirms_environment(self):
+        state = record_answer(self.state, [], "Typing hides the input.", {
+            "input_visible": False, "trigger": "Typing in the integrated terminal",
+        })
+        new = {"action": "create_new", "linked_issue_number": None,
+               "evidence": [{"issue_number": 288707, "observation": "Similar symptom with a version difference."}],
+               "questions": []}
+        with patch("model_review.generate_json", return_value=("test", new)):
+            result = self.graph().invoke(state, self.config)
+        self.assertEqual(result["status"], "waiting_for_info")
+        self.assertEqual([q["field"] for q in result["decision"]["questions"]], ["os_version", "vscode_version"])
+
+    def test_empty_library_actionable_feedback_can_finish_as_new_immediately(self):
+        new = {"action": "create_new", "linked_issue_number": None,
+               "evidence": [{"issue_number": 293585, "observation": "Reproduction steps supplied."}], "questions": []}
+        graph = build_graph([], lambda state: review_dialogue(state)[1])
+        with patch("model_review.generate_json", return_value=("test", new)):
+            result = graph.invoke(self.state, self.config)
+        self.assertEqual(result["round"], 0)
+        self.assertEqual(result["decision"]["action"], "create_new")
+        self.assertEqual(result["status"], "ready_for_review")
+
     def test_unknown_answer_remains_waiting(self):
         with patch("model_review.generate_json", side_effect=[("test", question()),
                    ("test", {"input_visible": None}), ("test", question())]):
@@ -157,12 +214,13 @@ class DialogueModelTest(unittest.TestCase):
                  "evidence": [{"issue_number": 293585, "observation": "NeonPaste reproducibly clears output."}],
                  "questions": []}
         updates = {"trigger": "NeonPaste: Insert Marker", "shell": "PowerShell",
+                   "os_version": "Windows x64 6.2.9200", "vscode_version": "1.79.2",
                    "repro_steps": ["Run echo READY", "Invoke Insert Marker; output clears"]}
         with patch("model_review.generate_json", side_effect=[("test", question("trigger")),
                    ("test", updates), ("test", final)]):
             graph = self.graph()
             graph.invoke(self.state, self.config)
-            result = graph.invoke(Command(resume={"answer": "NeonPaste clears PowerShell output after Insert Marker."}), self.config)
+            result = graph.invoke(Command(resume={"answer": "Windows x64 6.2.9200, VS Code 1.79.2; NeonPaste clears PowerShell output after Insert Marker."}), self.config)
         self.assertEqual(result["decision"]["action"], "create_new")
         self.assertEqual(result["status"], "ready_for_review")
         self.assertIn("NeonPaste", result["handoff_draft"])

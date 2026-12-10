@@ -135,6 +135,8 @@ result = graph.invoke(Command(resume={
 
 `link_questions` 在模型提出关联后执行环境确认规则：候选已提供、当前缺失的环境字段，以及与候选不同且尚未经过用户确认的字段，转换为最多两个追问。用户确认或更正后继续检索和判断；初始环境一致时可直接形成建议，已确认的跨版本差异继续交由模型评估。规则依据字段值及事实来源轮次执行，适用于任意候选编号。
 
+`decision_questions` 统一检查关联和新建建议。已有候选时，新建建议先核对最相近候选涉及的环境信息，还需要具体触发条件、报错或答复中补充确认的复现步骤。具备可跟进的区别信息后，继续由模型判断候选是否匹配。空库中可跟进的反馈可直接形成新建建议。
+
 ```python
 from model_review import extract_facts, review_dialogue
 
@@ -154,3 +156,21 @@ result = graph.invoke(Command(resume={"answer": "The typed characters are invisi
 程序默认保存 `runs/dialogue-<thread_id>.json`，包含每轮完成状态、最终检查点、模型版本与每次调用耗时。`/quit` 保存后退出；模型失败时可输入 `y`，通过 `graph.invoke(None, config)` 重试检查点中的失败节点。提取失败保留已提交答复；判断失败保留已经更新的事实，重试继续本轮处理。进程内重试和未知答复由自动测试覆盖。
 
 `runs/`、本地密钥文件和 Python 缓存由 Git 忽略。
+
+## Streamlit 多轮页面
+
+设置 `GEMINI_API_KEY` 后执行 `python -m streamlit run app.py`，选择 Gemini 并提交反馈。
+
+1. 页面显示当前轮次、状态、候选、判断依据及具体追问；在 Your answer 输入自然语言答复，点击 Submit answer 继续。
+2. Current details 展示最新事实，Conversation history 保留逐轮问题与答复。输入未知时继续等待，明确更正时按最新事实重新检索。
+3. 形成关联或新建建议后，编辑 Handoff summary 并点击 Confirm handoff，保存经办人确认的摘要，状态更新为 completed。
+4. Conversation 列出当前浏览器会话中已提交的反馈；切换后保留各自进度和编辑草稿。
+5. 请求失败时展示错误与已提交答复，Retry saved step 从检查点继续；Run offline rules 使用当前最新确认事实。
+
+`conversation_ui.py` 管理页面会话与操作，复用 `workflow.build_graph`、`extract_facts` 和 `review_dialogue`。`st.session_state` 保存每个浏览器连接自己的图和会话列表；模型只在首次提交、补充提交或明确重试时调用。确认摘要通过 `graph.update_state` 更新状态。
+
+本阶段覆盖当前浏览器连接内的操作和会话切换。SQLite 阶段将提供刷新与应用重启后的恢复。页面自动测试使用模拟模型返回，真实 Gemini 页面效果以本机人工验收为准。
+
+人工验收：使用 #293585，先回答“字符不可见”，再按问题核对系统与 VS Code 版本，并补充本文件的人工模拟复现资料；核对候选与最新事实，编辑交接摘要并确认完成。另建会话回答暂时无法检查，核对保持等待；切回已完成会话，核对编辑内容与完成状态保留。
+
+页面专项测试：`python -m unittest discover -s tests -p test_conversation_ui.py -v`。

@@ -171,6 +171,8 @@ When the user confirms a recorded value, include that field with the confirmed v
 An explicit correction replaces the earlier value; keep symptom_summary consistent
 with the corrected symptoms. Summarize symptoms and reproduction steps in English
 for retrieval. Preserve exact software names, versions and error messages.
+Include trigger and reproduction steps whenever the answer supplies them, including
+details offered beyond the fields in the current questions.
 Use false for an explicit negative about input visibility. Use null when the answer
 leaves a requested fact unknown or explicitly retracts a previous value.
 For each requested field the user explicitly cannot check, include that field
@@ -201,6 +203,9 @@ For unknown answers, offer a concrete observation the user can perform later.
 Keep waiting while needed facts remain unknown, regardless of round count.
 Suggest create_new when symptoms, necessary environment and reproduction steps or
 an actionable error are clear and the current library has no credible match.
+A version difference alone leaves a similar symptom unresolved. Confirm the
+environment and distinguish the trigger or reproduction behavior before new-issue
+suggestions; cite concrete behavioral differences when ruling out a candidate.
 Provide one to three evidence observations tied to supplied feedback or candidate
 numbers. Cite facts, differences and remaining gaps. Use English for observations.
 Each observation must describe facts actually supplied for the issue it cites.
@@ -225,7 +230,7 @@ def extract_facts(state, questions, answer):
 
 
 def link_questions(state, ticket):
-    """Confirm missing environment or unverified differences before a model link."""
+    """Confirm missing environment or unverified differences for a candidate."""
     confirmed = {item["field"] for item in state["fact_history"]
                  if item["source_round"] > 0 and item["value"] is not None
                  and item["value"] == state["facts"][item["field"]]}
@@ -237,9 +242,32 @@ def link_questions(state, ticket):
             questions.append({
                 "field": field,
                 "text": f"Please confirm or correct the affected machine's {label} (recorded: {current or 'unknown'}).",
-                "reason": f"The candidate reports {candidate}; this environment needs confirmation before linking.",
+                "reason": f"The candidate reports {candidate}; confirm this environment before a final suggestion.",
             })
     return questions[:2]
+
+
+def decision_questions(state, matches, decision):
+    """Require core facts before accepting either kind of final suggestion."""
+    if decision["action"] == "link_existing":
+        target = next((ticket for ticket, _ in matches if ticket["issue_number"] == decision["linked_issue_number"]), None)
+        return link_questions(state, target) if target else []
+    facts = state["facts"]
+    detailed = facts["trigger"] or facts["error_message"] or any(
+        item["field"] == "repro_steps" and item["source_round"] > 0 and item["value"]
+        and item["value"] == facts["repro_steps"] for item in state["fact_history"]
+    )
+    if decision["action"] == "create_new" and matches:
+        questions = link_questions(state, matches[0][0])
+        if questions:
+            return questions
+        if detailed:
+            return []
+        return [{
+            "field": "trigger", "text": "What exact action triggers this, and how can it be reproduced?",
+            "reason": "Specific reproduction details are needed to distinguish the feedback from the current candidates.",
+        }]
+    return []
 
 
 def review_dialogue(state):
@@ -258,14 +286,12 @@ def review_dialogue(state):
         } for ticket, _ in matches],
     }
     model, result = generate_json(DIALOGUE_INSTRUCTIONS, context, DIALOGUE_SCHEMA)
-    if result["action"] == "link_existing":
-        target = next((ticket for ticket, _ in matches if ticket["issue_number"] == result["linked_issue_number"]), None)
-        questions = link_questions(state, target) if target else []
-        if questions:
-            result.update(action="request_info", linked_issue_number=None, questions=questions, evidence=[{
-                "issue_number": state["original_feedback"]["issue_number"],
-                "observation": f"The reported environment needs confirmation before assessing candidate #{target['issue_number']}.",
-            }])
+    questions = decision_questions(state, matches, result)
+    if questions:
+        result.update(action="request_info", linked_issue_number=None, questions=questions, evidence=[{
+            "issue_number": state["original_feedback"]["issue_number"],
+            "observation": "Key details remain unconfirmed; follow-up answers are needed before a final suggestion.",
+        }])
     result["evidence"] = resolve_evidence(result["evidence"], state["original_feedback"], matches)
     questions = result["questions"]
     if result["action"] == "request_info":

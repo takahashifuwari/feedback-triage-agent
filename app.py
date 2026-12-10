@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
+from conversation_ui import show_conversations, start_dialogue
 from history import ROOT
 from triage import triage_feedback
 
@@ -58,8 +59,13 @@ def handoff_summary(feedback, result):
 
 def run_triage(selection, feedback, mode):
     candidates = json.loads((ROOT / "data/seed_issues.json").read_text(encoding="utf-8"))
+    if mode == "Gemini":
+        st.session_state.pop("triage_result", None)
+        start_dialogue(selection, feedback, candidates)
+        return
+    st.session_state.active_conversation = None
     try:
-        result = triage_feedback(feedback, candidates, online=mode == "Gemini")
+        result = triage_feedback(feedback, candidates)
     except (RuntimeError, ValueError) as error:
         st.session_state.triage_result = selection, feedback, mode, None, str(error)
     else:
@@ -162,17 +168,12 @@ def main():
                 with st.spinner("Reviewing feedback…"):
                     run_triage(selection, feedback, mode)
         previous = st.session_state.get("triage_result")
+        if show_conversations(run_triage):
+            return
         if previous and previous[0] == selection:
             _, reviewed_feedback, reviewed_mode, result, error = previous
             if error is None:
                 show_result(reviewed_feedback, result, reviewed_mode)
-            elif reviewed_mode == "Gemini":
-                st.error(f"Gemini review failed. {error}")
-                st.button(
-                    "Run offline rules",
-                    on_click=run_triage,
-                    args=(selection, reviewed_feedback, MODES[0]),
-                )
             else:
                 st.error(error)
         elif not submitted:
