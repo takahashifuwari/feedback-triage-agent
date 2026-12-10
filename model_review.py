@@ -257,8 +257,13 @@ def decision_questions(state, matches, decision):
         item["field"] == "repro_steps" and item["source_round"] > 0 and item["value"]
         and item["value"] == facts["repro_steps"] for item in state["fact_history"]
     )
-    if decision["action"] == "create_new" and matches and not detailed:
-        return link_questions(state, matches[0][0]) or [{
+    if decision["action"] == "create_new" and matches:
+        questions = link_questions(state, matches[0][0])
+        if questions:
+            return questions
+        if detailed:
+            return []
+        return [{
             "field": "trigger", "text": "What exact action triggers this, and how can it be reproduced?",
             "reason": "Specific reproduction details are needed to distinguish the feedback from the current candidates.",
         }]

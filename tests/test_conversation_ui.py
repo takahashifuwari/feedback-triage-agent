@@ -141,10 +141,11 @@ class ConversationPageTest(unittest.TestCase):
             self.assertEqual(call.call_count, 2)
 
     def test_drafts_survive_switching_conversations(self):
-        responses = [ask("trigger"), {"trigger": "NeonPaste clears output", "repro_steps": ["Run Insert Marker"]}, finish(), ask()]
+        responses = [ask("trigger"), {"trigger": "NeonPaste clears output", "repro_steps": ["Run Insert Marker"],
+                     "os_version": "Windows x64 6.2.9200", "vscode_version": "1.79.2", "shell": "PowerShell"}, finish(), ask()]
         with patch("model_review.generate_json", side_effect=[("test", row) for row in responses]):
             app = start()
-            answer(app, "NeonPaste clears output when I run Insert Marker.")
+            answer(app, "Windows x64 6.2.9200, VS Code 1.79.2, PowerShell; NeonPaste clears output when I run Insert Marker.")
             first = app.session_state["active_conversation"]
             app.text_area(key=f"handoff_{first}").set_value("Keep this edited draft").run()
             button(app, "Run triage").click().run()
@@ -183,10 +184,11 @@ class ConversationPageTest(unittest.TestCase):
         app.radio[1].set_value("Gemini")
         initial = ask("trigger")
         initial["evidence"][0]["issue_number"] = 0
-        responses = [initial, {"trigger": "NeonPaste clears output", "repro_steps": ["Run Insert Marker"]}, decision]
+        responses = [initial, {"trigger": "NeonPaste clears output", "repro_steps": ["Run Insert Marker"],
+                     "os_version": "Windows x64 6.2.9200", "vscode_version": "1.79.2", "shell": "PowerShell"}, decision]
         with patch("model_review.generate_json", side_effect=[("test", row) for row in responses]) as call:
             button(app, "Run triage").click().run()
-            answer(app, "NeonPaste clears output when Insert Marker runs.")
+            answer(app, "Windows x64 6.2.9200, VS Code 1.79.2, PowerShell; NeonPaste clears output when Insert Marker runs.")
             self.assertFalse(app.exception)
             self.assertEqual(active(app)[1]["original_feedback"]["issue_number"], 0)
             self.assertEqual(active(app)[1]["status"], "ready_for_review")

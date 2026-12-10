@@ -177,6 +177,18 @@ class DialogueModelTest(unittest.TestCase):
         self.assertEqual(result["status"], "waiting_for_info")
         self.assertEqual(result["decision"]["questions"][0]["field"], "trigger")
 
+    def test_new_suggestion_with_trigger_still_confirms_environment(self):
+        state = record_answer(self.state, [], "Typing hides the input.", {
+            "input_visible": False, "trigger": "Typing in the integrated terminal",
+        })
+        new = {"action": "create_new", "linked_issue_number": None,
+               "evidence": [{"issue_number": 288707, "observation": "Similar symptom with a version difference."}],
+               "questions": []}
+        with patch("model_review.generate_json", return_value=("test", new)):
+            result = self.graph().invoke(state, self.config)
+        self.assertEqual(result["status"], "waiting_for_info")
+        self.assertEqual([q["field"] for q in result["decision"]["questions"]], ["os_version", "vscode_version"])
+
     def test_empty_library_actionable_feedback_can_finish_as_new_immediately(self):
         new = {"action": "create_new", "linked_issue_number": None,
                "evidence": [{"issue_number": 293585, "observation": "Reproduction steps supplied."}], "questions": []}
@@ -202,12 +214,13 @@ class DialogueModelTest(unittest.TestCase):
                  "evidence": [{"issue_number": 293585, "observation": "NeonPaste reproducibly clears output."}],
                  "questions": []}
         updates = {"trigger": "NeonPaste: Insert Marker", "shell": "PowerShell",
+                   "os_version": "Windows x64 6.2.9200", "vscode_version": "1.79.2",
                    "repro_steps": ["Run echo READY", "Invoke Insert Marker; output clears"]}
         with patch("model_review.generate_json", side_effect=[("test", question("trigger")),
                    ("test", updates), ("test", final)]):
             graph = self.graph()
             graph.invoke(self.state, self.config)
-            result = graph.invoke(Command(resume={"answer": "NeonPaste clears PowerShell output after Insert Marker."}), self.config)
+            result = graph.invoke(Command(resume={"answer": "Windows x64 6.2.9200, VS Code 1.79.2; NeonPaste clears PowerShell output after Insert Marker."}), self.config)
         self.assertEqual(result["decision"]["action"], "create_new")
         self.assertEqual(result["status"], "ready_for_review")
         self.assertIn("NeonPaste", result["handoff_draft"])
