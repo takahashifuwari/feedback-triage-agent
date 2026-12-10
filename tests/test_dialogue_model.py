@@ -11,7 +11,7 @@ from langgraph.types import Command
 from conversation import build_query, record_answer, start_conversation
 from dialogue import main
 from history import ROOT
-from model_review import extract_facts, review_dialogue
+from model_review import extract_facts, link_questions, review_dialogue
 from triage import retrieve
 from workflow import build_graph
 
@@ -81,17 +81,66 @@ class DialogueModelTest(unittest.TestCase):
 
     def test_two_natural_language_answers_reach_link_suggestion(self):
         responses = [question(), {"input_visible": False}, question("trigger"),
-                     {"trigger": "Typing in a fresh terminal", "repro_steps": ["Open terminal", "Type dir"]}, linked()]
+                     {"trigger": "Typing in a fresh terminal", "repro_steps": ["Open terminal", "Type dir"],
+                      "os_version": "Windows x64 6.0.6001", "vscode_version": "1.108.1"}, linked()]
         with patch("model_review.generate_json", side_effect=[("test", value) for value in responses]) as call:
             graph = self.graph()
             graph.invoke(self.state, self.config)
             graph.invoke(Command(resume={"answer": "No, the characters are invisible."}), self.config)
-            final = graph.invoke(Command(resume={"answer": "Open a fresh terminal, then type dir."}), self.config)
+            final = graph.invoke(Command(resume={"answer": "Windows x64 6.0.6001, VS Code 1.108.1; open a fresh terminal, then type dir."}), self.config)
         self.assertEqual(final["round"], 2)
         self.assertEqual(len(final["turns"]), 2)
         self.assertEqual(final["status"], "ready_for_review")
         self.assertIn("https://github.com/microsoft/vscode/issues/288707", final["handoff_draft"])
         self.assertEqual(call.call_count, 5)
+
+    def test_premature_model_link_waits_for_environment_then_can_finish(self):
+        responses = [question(), {"input_visible": False}, linked(),
+                     {"os_version": "Windows x64 6.0.6001", "vscode_version": "1.108.1",
+                      "trigger": "Fresh installation; external Command Prompt accepts input"}, linked()]
+        with patch("model_review.generate_json", side_effect=[("test", value) for value in responses]) as call:
+            graph = self.graph()
+            graph.invoke(self.state, self.config)
+            waiting = graph.invoke(Command(resume={"answer": "Typed characters are invisible; only the cursor blinks."}), self.config)
+            self.assertEqual(waiting["decision"]["action"], "request_info")
+            self.assertEqual(waiting["status"], "waiting_for_info")
+            self.assertIsNone(waiting["decision"]["linked_issue_number"])
+            self.assertEqual([q["field"] for q in waiting["decision"]["questions"]], ["os_version", "vscode_version"])
+            self.assertEqual(waiting["handoff_draft"], "")
+            final = graph.invoke(Command(resume={"answer": "Correct versions: Windows x64 6.0.6001, VS Code 1.108.1; fresh install, external Command Prompt works."}), self.config)
+        self.assertEqual(final["status"], "ready_for_review")
+        self.assertEqual(final["decision"]["linked_issue_number"], 288707)
+        self.assertEqual(final["round"], 2)
+        self.assertEqual(call.call_count, 5)
+
+    def test_unknown_environment_still_waits_when_model_attempts_link(self):
+        responses = [question(), {"input_visible": False}, linked(),
+                     {"os_version": None, "vscode_version": None}, linked()]
+        with patch("model_review.generate_json", side_effect=[("test", value) for value in responses]):
+            graph = self.graph()
+            graph.invoke(self.state, self.config)
+            graph.invoke(Command(resume={"answer": "The characters are invisible."}), self.config)
+            result = graph.invoke(Command(resume={"answer": "I cannot check either version yet."}), self.config)
+        self.assertEqual(result["status"], "waiting_for_info")
+        self.assertEqual([q["field"] for q in result["decision"]["questions"]], ["os_version", "vscode_version"])
+        self.assertEqual(result["handoff_draft"], "")
+
+    def test_confirmed_cross_version_facts_remain_available_for_model_judgment(self):
+        state = record_answer(self.state, [], "Both recorded versions are correct.", {
+            "os_version": "Windows x64 6.2.9200", "vscode_version": "1.79.2",
+        })
+        target = next(ticket for ticket in self.candidates if ticket["issue_number"] == 288707)
+        self.assertEqual(link_questions(state, target), [])
+
+    def test_matching_initial_environment_can_finish_in_round_zero(self):
+        target = next(ticket for ticket in self.candidates if ticket["issue_number"] == 288707)
+        feedback = dict(self.state["original_feedback"], os_version=target["os_version"], vscode_version=target["vscode_version"])
+        state = start_conversation(feedback, "online-test")
+        state["facts"]["input_visible"] = False
+        with patch("model_review.generate_json", return_value=("test", linked())):
+            result = self.graph().invoke(state, self.config)
+        self.assertEqual(result["round"], 0)
+        self.assertEqual(result["status"], "ready_for_review")
 
     def test_unknown_answer_remains_waiting(self):
         with patch("model_review.generate_json", side_effect=[("test", question()),
