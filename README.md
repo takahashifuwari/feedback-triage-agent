@@ -39,7 +39,7 @@ $env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new("", (Read-Host "Gemini
 python -m streamlit run app.py
 ```
 
-网页选择 **Gemini** 再提交。当前反馈和最多三条候选会发给模型，默认模型为 `gemini-3.5-flash-lite`。需要切换到账号可用且支持结构化输出的模型时，设置 `GEMINI_MODEL`。请求失败时，**Run offline rules** 可用同一条已提交反馈运行离线规则。
+网页选择 **Gemini** 再提交，按右侧问题在 **Your answer** 补充信息，点击 **Submit answer** 继续检索与判断。每轮把当前事实、已发生的问答和最多三条候选交给模型，默认模型为 `gemini-3.5-flash-lite`。需要切换到账号可用且支持结构化输出的模型时，设置 `GEMINI_MODEL`。请求失败时，**Retry saved step** 继续当前步骤；**Run offline rules** 使用最新确认事实运行离线规则。
 
 也可以在终端直接试主案例：
 
@@ -92,7 +92,9 @@ PR 更新和推送 main 后，GitHub Actions 会在 Windows / Linux、Python 3.1
 
 ## 2.0 多轮分流
 
-2.0 命令行支持 Gemini 多轮分流：检索、判断、等待答复、提取最新事实后重新检索，形成关联或新建建议与交接摘要。会话函数见 [conversation.py](conversation.py)，编排入口见 [workflow.py](workflow.py)，调用方式见 [多轮分流约定](docs/v2-conversation.md)。检查点保存在当前进程内；网页答复与 SQLite 持久化按后续计划接入。
+2.0 网页和命令行支持 Gemini 多轮分流：检索、判断、等待答复、提取最新事实后重新检索，形成关联或新建建议与交接摘要。会话函数见 [conversation.py](conversation.py)，编排入口见 [workflow.py](workflow.py)，页面会话见 [conversation_ui.py](conversation_ui.py)，调用方式见 [多轮分流约定](docs/v2-conversation.md)。
+
+网页在 **Conversation** 切换当前浏览器会话中的反馈，查看最新事实与问答历史。形成建议后编辑 **Handoff summary**，点击 **Confirm handoff** 将会话标记为完成。确认保存本次交接内容，关联或新建工单由经办人执行。页面状态保存在当前浏览器连接内，刷新和重启恢复按 SQLite 阶段接入。
 
 在同一终端设置 `GEMINI_API_KEY` 后启动主案例，根据实际问题逐轮输入答复：
 
@@ -111,7 +113,7 @@ python dialogue_demo.py unknown
 python dialogue_demo.py correction
 ```
 
-这组演示用于验证循环与暂停恢复。真实 Gemini 效果通过 `dialogue.py` 在线运行检查，完整多轮验收集按评估阶段执行。网页当前提供首版单轮分流。
+这组演示用于验证循环与暂停恢复。真实 Gemini 效果可通过网页或 `dialogue.py` 在线运行检查，完整多轮验收集按评估阶段执行。离线网页与首版单轮命令继续作为对照入口。
 
 ## 许可证与版本
 
