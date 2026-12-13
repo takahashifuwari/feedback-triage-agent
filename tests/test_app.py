@@ -6,9 +6,10 @@ from urllib.error import URLError
 from streamlit.testing.v1 import AppTest
 
 from history import ROOT
+from ui_support import DatabasePageTest
 
 
-class AppTestCase(unittest.TestCase):
+class AppTestCase(DatabasePageTest, unittest.TestCase):
     def test_offline_example_displays_suggestion_and_source(self):
         app = AppTest.from_file(str(ROOT / "app.py")).run()
         app.button[0].click().run()

@@ -3,3 +3,6 @@ __pycache__/
 .env
 .streamlit/secrets.toml
 runs/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

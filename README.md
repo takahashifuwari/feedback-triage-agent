@@ -94,7 +94,11 @@ PR 更新和推送 main 后，GitHub Actions 会在 Windows / Linux、Python 3.1
 
 2.0 网页和命令行支持 Gemini 多轮分流：检索、判断、等待答复、提取最新事实后重新检索，形成关联或新建建议与交接摘要。会话函数见 [conversation.py](conversation.py)，编排入口见 [workflow.py](workflow.py)，页面会话见 [conversation_ui.py](conversation_ui.py)，调用方式见 [多轮分流约定](docs/v2-conversation.md)。
 
-网页在 **Conversation** 切换当前浏览器会话中的反馈，查看最新事实与问答历史。形成建议后编辑 **Handoff summary**，点击 **Confirm handoff** 将会话标记为完成。确认保存本次交接内容，关联或新建工单由经办人执行。页面状态保存在当前浏览器连接内，刷新和重启恢复按 SQLite 阶段接入。
+网页在 **Conversation** 切换本地已保存的反馈，查看最新事实与问答历史。形成建议后编辑 **Handoff summary**，点击 **Confirm handoff** 将会话标记为完成。确认保存本次交接内容，关联或新建工单由经办人执行。
+
+网页会话与 LangGraph 检查点保存在项目的 `runs/conversations.sqlite`。刷新页面或重新启动应用后，可从 **Conversation** 继续原会话；带会话编号的页面地址恢复所选会话，首页默认打开最近创建的一条。同一个本地数据库共用历史列表，各浏览器保留自己的当前选择。继续在线答复时，在启动终端设置 `GEMINI_API_KEY`。数据库路径可通过 `TRIAGE_DB_PATH` 指定。
+
+已提交答复、事实更正、待回答问题、编辑草稿和完成状态都会保存。编辑草稿后点击输入框外使修改生效。迁移项目时先停止应用，再复制 `runs/` 目录；数据库文件由 Git 忽略。恢复和验收步骤见 [SQLite 会话恢复](docs/v2-conversation.md#sqlite-会话恢复)。
 
 在同一终端设置 `GEMINI_API_KEY` 后启动主案例，根据实际问题逐轮输入答复：
 
@@ -102,7 +106,7 @@ PR 更新和推送 main 后，GitHub Actions 会在 Windows / Linux、Python 3.1
 python dialogue.py 293585
 ```
 
-输入 `/quit` 保存记录并退出。每次运行将逐轮状态、事实来源、模型版本、调用次数和耗时写入本地 `runs/`；也可通过 `--output runs/my-dialogue.json` 指定位置。请求失败时可输入 `y` 重试当前检查点，沿用已提交的答复。JSON 用于查看和验收，重启恢复将在 SQLite 阶段接入。
+输入 `/quit` 保存记录并退出。每次运行将逐轮状态、事实来源、模型版本、调用次数和耗时写入本地 `runs/`；也可通过 `--output runs/my-dialogue.json` 指定位置。请求失败时可输入 `y` 重试当前检查点，沿用已提交的答复。命令行 JSON 用于查看和验收；持久恢复入口为网页的 **Conversation** 列表。
 
 安装依赖后运行四条模拟路径，查看每轮问题、候选和结束状态：
 
