@@ -1,52 +1,63 @@
 """Streamlit controls for the shared multi-turn workflow."""
 
+import atexit
+import os
+
 import streamlit as st
 from langgraph.types import Command
 
-from conversation import build_query, start_conversation
-from model_review import extract_facts, review_dialogue
-from workflow import build_graph
+from conversation import build_query
+from conversation_store import ConversationStore
+from history import ROOT
 
 
 STATUSES = {"reviewing": "Reviewing", "waiting_for_info": "Waiting for information",
             "ready_for_review": "Ready for review", "completed": "Completed"}
 
 
+@st.cache_resource(show_spinner=False)
+def open_store(path):
+    store = ConversationStore(path)
+    atexit.register(store.close)
+    return store
+
+
+def page_store():
+    return open_store(os.environ.get("TRIAGE_DB_PATH", str(ROOT / "runs" / "conversations.sqlite")))
+
+
+def page_sessions():
+    if "conversations" not in st.session_state:
+        st.session_state.conversations = page_store().sessions()
+    sessions = st.session_state.conversations
+    if "active_conversation" not in st.session_state:
+        requested = st.query_params.get("conversation")
+        st.session_state.active_conversation = requested if requested in sessions else next(reversed(sessions), None)
+    return sessions
+
+
 def advance(session, command):
-    try:
-        session["graph"].invoke(command, session["config"])
-    except (RuntimeError, ValueError) as error:
-        session["error"] = str(error)
-    else:
-        session.update(error=None, pending_answer="")
+    session["store"].advance(session, command)
 
 
 def start_dialogue(selection, feedback, candidates):
-    state = start_conversation(feedback)
-    session = {"selection": selection, "feedback": feedback, "model": None,
-               "config": {"configurable": {"thread_id": state["thread_id"]}},
-               "error": None, "pending_answer": ""}
-
-    def call(function, *values):
-        model, result = function(*values)
-        session["model"] = model
-        return result
-
-    session["graph"] = build_graph(candidates, lambda current: call(review_dialogue, current),
-                                   extractor=lambda *values: call(extract_facts, *values))
-    st.session_state.setdefault("conversations", {})[state["thread_id"]] = session
-    st.session_state.active_conversation = state["thread_id"]
-    advance(session, state)
+    sessions = page_sessions()
+    session = page_store().create(selection, feedback, candidates)
+    thread = session["config"]["configurable"]["thread_id"]
+    sessions[thread] = session
+    st.session_state.active_conversation = thread
 
 
 def show_conversations(run_offline):
-    sessions = st.session_state.get("conversations", {})
+    sessions = page_sessions()
     if not sessions:
         return False
     thread = st.selectbox("Conversation", [None, *reversed(sessions)], key="active_conversation",
                           format_func=lambda key: f"{sessions[key]['feedback']['title']} · {key[:6]}" if key else "Offline result")
     if thread is None:
+        st.query_params.pop("conversation", None)
         return False
+    st.query_params["conversation"] = thread
     session = sessions[thread]
     graph, config = session["graph"], session["config"]
     state = graph.get_state(config).values
@@ -112,13 +123,13 @@ def show_conversations(run_offline):
             draft_key = f"handoff_{thread}"
             draft = st.text_area("Handoff summary", value=session.get("draft", state["handoff_draft"]), key=draft_key,
                                  height=240, disabled=state["status"] == "completed",
-                                 on_change=lambda: session.update(draft=st.session_state[draft_key]),
+                                 on_change=lambda: session["store"].save_draft(session, st.session_state[draft_key]),
                                  help="Review and edit the draft, then select and copy the text.")
             session["draft"] = draft
             if state["status"] == "completed":
                 st.success("Handoff confirmed.")
             elif st.button("Confirm handoff", key=f"confirm_{thread}", type="primary"):
-                graph.update_state(config, {"status": "completed", "handoff_draft": draft})
+                session["store"].confirm(session, draft)
                 st.rerun()
 
     st.subheader("Similar issues")

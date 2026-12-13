@@ -4,6 +4,7 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 from history import ROOT
+from ui_support import DatabasePageTest
 
 
 def ask(field="input_visible"):
@@ -39,7 +40,7 @@ def answer(app, text):
     button(app, "Submit answer").click().run()
 
 
-class ConversationPageTest(unittest.TestCase):
+class ConversationPageTest(DatabasePageTest, unittest.TestCase):
     def test_page_resumes_twice_then_confirms_edited_handoff(self):
         responses = [ask(), {"input_visible": False}, finish(288707),
                      {"os_version": "Windows x64 6.0.6001", "vscode_version": "1.108.1",
@@ -162,14 +163,15 @@ class ConversationPageTest(unittest.TestCase):
         self.assertEqual(app.session_state["active_conversation"], thread)
         self.assertEqual(active(app)[1]["status"], "waiting_for_info")
 
-    def test_browser_sessions_have_independent_conversation_stores(self):
+    def test_browsers_share_local_history_and_keep_their_own_selection(self):
         with patch("model_review.generate_json", return_value=("test", ask())):
             first = start()
             second = start()
         first_id = first.session_state["active_conversation"]
         second_id = second.session_state["active_conversation"]
         self.assertNotEqual(first_id, second_id)
-        self.assertNotIn(first_id, second.session_state["conversations"])
+        self.assertIn(first_id, second.session_state["conversations"])
+        self.assertEqual(first.session_state["active_conversation"], first_id)
         self.assertNotIn(second_id, first.session_state["conversations"])
 
     def test_custom_feedback_can_finish_and_confirm_a_new_issue_suggestion(self):

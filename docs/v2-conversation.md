@@ -116,7 +116,7 @@ result = graph.invoke(Command(resume={
 }), config)
 ```
 
-默认使用 InMemorySaver，复用同一个 graph 和 thread_id 可在当前进程内继续会话；后续通过 checkpointer 参数接入 SQLite。产生关联或新建建议后，图生成 handoff_draft 并结束本次执行，状态为 ready_for_review，供经办人确认。
+默认使用 InMemorySaver，复用同一个 graph 和 thread_id 可在当前进程内继续会话；网页通过 checkpointer 参数接入 SqliteSaver，将检查点写入本地数据库。产生关联或新建建议后，图生成 handoff_draft 并结束本次执行，状态为 ready_for_review，供经办人确认。
 
 关联编号通过现有 validate_action 核对本轮候选。unknown 演示保留 waiting_for_info；link、new 和 correction 演示生成 ready_for_review。循环测试可执行 `python -m unittest discover -s tests -p test_workflow.py -v`。
 
@@ -164,13 +164,38 @@ result = graph.invoke(Command(resume={"answer": "The typed characters are invisi
 1. 页面显示当前轮次、状态、候选、判断依据及具体追问；在 Your answer 输入自然语言答复，点击 Submit answer 继续。
 2. Current details 展示最新事实，Conversation history 保留逐轮问题与答复。输入未知时继续等待，明确更正时按最新事实重新检索。
 3. 形成关联或新建建议后，编辑 Handoff summary 并点击 Confirm handoff，保存经办人确认的摘要，状态更新为 completed。
-4. Conversation 列出当前浏览器会话中已提交的反馈；切换后保留各自进度和编辑草稿。
+4. Conversation 列出本地数据库中已提交的反馈；切换后保留各自进度和编辑草稿。
 5. 请求失败时展示错误与已提交答复，Retry saved step 从检查点继续；Run offline rules 使用当前最新确认事实。
 
-`conversation_ui.py` 管理页面会话与操作，复用 `workflow.build_graph`、`extract_facts` 和 `review_dialogue`。`st.session_state` 保存每个浏览器连接自己的图和会话列表；模型只在首次提交、补充提交或明确重试时调用。确认摘要通过 `graph.update_state` 更新状态。
+`conversation_ui.py` 管理页面会话与操作，复用 `workflow.build_graph`、`extract_facts` 和 `review_dialogue`。`conversation_store.py` 保存 SQLite 数据并重建图；`st.session_state` 保留当前浏览器的选择和已加载会话。模型在首次提交、补充提交或明确重试时调用。确认摘要通过 `graph.update_state` 更新状态。
 
-本阶段覆盖当前浏览器连接内的操作和会话切换。SQLite 阶段将提供刷新与应用重启后的恢复。页面自动测试使用模拟模型返回，真实 Gemini 页面效果以本机人工验收为准。
+页面自动测试使用模拟模型返回和真实 SQLite 文件，真实 Gemini 页面效果以本机人工验收为准。
 
 人工验收：使用 #293585，先回答“字符不可见”，再按问题核对系统与 VS Code 版本，并补充本文件的人工模拟复现资料；核对候选与最新事实，编辑交接摘要并确认完成。另建会话回答暂时无法检查，核对保持等待；切回已完成会话，核对编辑内容与完成状态保留。
 
 页面专项测试：`python -m unittest discover -s tests -p test_conversation_ui.py -v`。
+
+## SQLite 会话恢复
+
+`conversation_store.ConversationStore` 将两类内容保存到项目 `runs/conversations.sqlite`：
+
+| 内容 | 保存方式 |
+| --- | --- |
+| 当前事实、来源、问答历史、轮次、候选、状态及待执行步骤 | LangGraph SqliteSaver 检查点 |
+| 原始表单选择、模型名称、错误、已提交待处理答复、编辑草稿 | conversations 表中的 JSON |
+
+页面启动时加载历史会话，通过原 thread_id 读取检查点。页面地址的 conversation 参数指定当前会话；首页默认显示最近创建的一条。同一本地数据库中的历史列表共用，各浏览器保留自己的当前选择；新提交的会话在其他浏览器刷新后可见。
+
+已提交答复会在调用模型前保存。请求失败后重启应用，使用 Retry saved step 重试检查点中的步骤；提取失败沿用已提交答复，判断失败沿用已更新事实。查看历史、切换会话、恢复页面和确认交接均可直接读取本地内容。继续调用 Gemini 时设置启动终端的 GEMINI_API_KEY。
+
+草稿编辑离开输入框时保存；确认后保存完成状态和最终摘要。数据库默认路径固定在项目 runs/ 下，可用 TRIAGE_DB_PATH 指定其他路径。迁移时停止应用并复制整个 runs/ 目录，再从同一数据库启动。命令行 dialogue.py 继续提供 JSON 导出，网页提供持久恢复入口。
+
+人工验收：
+
+1. 安装更新后的 requirements.txt，设置 GEMINI_API_KEY 后启动网页，选择 Gemini 提交 #293585。答复“字符不可见”，核对轮次、最新事实和历史。
+2. 刷新当前页面，核对仍是同一会话、相同轮次和待回答问题；继续按问题提交答复。
+3. 关闭页面，在终端按 Ctrl+C 停止应用。重新设置密钥并启动，进入 Conversation 选择原会话，核对历史和事实后继续答复。
+4. 形成建议后编辑摘要，点击输入框外，刷新核对编辑内容；点击 Confirm handoff，重启核对 Completed 和最终摘要。
+5. 另建一条会话并回答“暂时无法检查”。重启后核对仍在等待，切回已完成会话核对内容独立。
+
+专项测试：`python -m unittest discover -s tests -p test_persistence.py -v`。覆盖刷新、重启、未知与更正、草稿与完成状态、三个模型失败阶段重试、独立数据库，以及两个独立 Python 进程间的检查点续答。
