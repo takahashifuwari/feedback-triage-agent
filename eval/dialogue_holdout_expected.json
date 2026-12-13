@@ -1,0 +1,127 @@
+{
+  "T01": {
+    "action": "link_existing",
+    "linked_issue_number": 227137,
+    "rationale": "更正设备系统后，PowerShell 输出超过可视区域，反复收展面板导致已有行重复。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "ready_for_review"
+    ],
+    "source_url": "https://github.com/microsoft/vscode/issues/227137",
+    "corrected_os": "Windows x64 10.0.22631"
+  },
+  "T02": {
+    "action": "create_new",
+    "linked_issue_number": null,
+    "rationale": "自定义扩展导出配色时向提示符追加标记，可用停用对照复现。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "ready_for_review"
+    ]
+  },
+  "T03": {
+    "action": "request_info",
+    "linked_issue_number": null,
+    "rationale": "缺少启动环境、耗时和触发条件。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "waiting_for_info"
+    ]
+  },
+  "T04": {
+    "action": "link_existing",
+    "linked_issue_number": 227498,
+    "rationale": "同一 Python 进程在集成终端无法用 Ctrl+C 中断，独立终端可正常中断。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "ready_for_review"
+    ],
+    "source_url": "https://github.com/microsoft/vscode/issues/227498"
+  },
+  "T05": {
+    "action": "request_info",
+    "linked_issue_number": null,
+    "rationale": "无法确定历史记录是否写入或何时丢失。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "waiting_for_info"
+    ]
+  },
+  "T06": {
+    "action": "create_new",
+    "linked_issue_number": null,
+    "rationale": "扩展连续盖章会改写其他标签名，与历史工单中的终端内容渲染无关。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "ready_for_review"
+    ]
+  },
+  "T07": {
+    "action": "link_existing",
+    "linked_issue_number": 254047,
+    "rationale": "NVDA 下用 Alt+F2 打开的辅助功能缓冲区只能读取近期输出。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "ready_for_review"
+    ],
+    "source_url": "https://github.com/microsoft/vscode/issues/254047"
+  },
+  "T08": {
+    "action": "request_info",
+    "linked_issue_number": null,
+    "rationale": "缺少具体操作、光标位移表现和复现记录。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "waiting_for_info"
+    ]
+  },
+  "T09": {
+    "action": "create_new",
+    "linked_issue_number": null,
+    "rationale": "仅扩展复制命令给每行添加三个逗号，普通复制正常。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "ready_for_review"
+    ]
+  },
+  "T10": {
+    "action": "link_existing",
+    "linked_issue_number": 288972,
+    "rationale": "zsh 的 Shell 集成、美式国际键盘及普通字符后的组合键异常一致。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "ready_for_review"
+    ],
+    "source_url": "https://github.com/microsoft/vscode/issues/288972"
+  },
+  "T11": {
+    "action": "request_info",
+    "linked_issue_number": null,
+    "rationale": "缺少主题、颜色变化和复现条件，无法确定原因。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "waiting_for_info"
+    ]
+  },
+  "T12": {
+    "action": "create_new",
+    "linked_issue_number": null,
+    "rationale": "固定范围命令稳定清除选区并出现独有报错，可独立跟进。",
+    "statuses": [
+      "waiting_for_info",
+      "waiting_for_info",
+      "ready_for_review"
+    ]
+  }
+}

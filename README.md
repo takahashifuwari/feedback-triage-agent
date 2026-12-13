@@ -117,7 +117,9 @@ python dialogue_demo.py unknown
 python dialogue_demo.py correction
 ```
 
-这组演示用于验证循环与暂停恢复。真实 Gemini 效果可通过网页或 `dialogue.py` 在线运行检查，完整多轮验收集按评估阶段执行。离线网页与首版单轮命令继续作为对照入口。
+### 多轮评估
+
+执行 `python evaluate_dialogue.py` 可回放 12 组模拟场景，检查检索、追问和状态变化。设置 `GEMINI_API_KEY` 后执行 `python evaluate_dialogue.py --online`，自动按 Gemini 的实际问题提供答复，逐例保存到 `runs/dialogue-gemini.json`。运行结果包含首轮与最终动作对照、误关联、提前新建、轮次、调用次数和耗时。详见[多轮验收集和评分说明](eval/dialogue_holdout.md)。
 
 ## 许可证与版本
 
