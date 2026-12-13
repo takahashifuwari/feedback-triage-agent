@@ -119,3 +119,47 @@ class DialogueEvaluationTest(unittest.TestCase):
             self.assertEqual(rows[1]["scenario_id"], "T02")
             self.assertEqual(rows[1]["error"], "Gemini API returned HTTP 429")
             self.assertGreater(sleep.call_args.args[0], 59)
+
+    def test_environment_alone_cannot_confirm_a_link(self):
+        case = self.cases["T10"]
+        link = 288972
+        responses = [decision(link=link), {"os_version": case["answers"]["os_version"]},
+                     decision(link=link), {"trigger": case["answers"]["trigger"]}, decision(link=link)]
+        with patch("model_review.generate_json", side_effect=[("test", r) for r in responses]):
+            row = replay(case, self.candidates, online=True)
+        self.assertEqual(row["turns"][1]["questions"][0]["field"], "trigger")
+        self.assertTrue(score(row, self.expected["T10"])["correct"])
+
+    def test_unknown_os_prompts_for_missing_trigger_instead_of_repeating(self):
+        responses = [decision(), {"os_version": None, "vscode_version": "1.107.0"},
+                     decision(), {"trigger": None}, decision()]
+        with patch("model_review.generate_json", side_effect=[("test", r) for r in responses]):
+            row = replay(self.cases["T08"], self.candidates, online=True)
+        self.assertEqual(row["turns"][1]["questions"][0]["field"], "trigger")
+        self.assertTrue(score(row, self.expected["T08"])["correct"])
+
+    def test_invalid_evidence_retries_current_review_with_only_visible_sources(self):
+        invalid = decision("trigger")
+        invalid["evidence"][0]["issue_number"] = 999999
+        responses = [decision("repro_steps"), {"repro_steps": None}, decision("trigger"),
+                     {"trigger": None}, invalid, decision("os_version")]
+        with patch("model_review.generate_json", side_effect=[("test", r) for r in responses]) as model:
+            row = replay(self.cases["T11"], self.candidates, online=True)
+        self.assertTrue(score(row, self.expected["T11"])["correct"])
+        self.assertEqual(model.call_args_list[-2], model.call_args_list[-1])
+        _, context, schema = model.call_args.args
+        allowed = schema["properties"]["evidence"]["items"]["properties"]["issue_number"]["enum"]
+        self.assertEqual(allowed, [0] + [ticket["issue_number"] for ticket in context["candidates"]])
+        self.assertEqual(len(row["calls"]), 6)
+
+    @patch("evaluate_dialogue.sleep")
+    def test_service_unavailable_retries_review_after_extraction(self, sleep):
+        error = RuntimeError("Gemini API returned HTTP 503")
+        error.__cause__ = HTTPError("", 503, "", {}, None)
+        responses = [("test", decision("trigger")), ("test", {"trigger": None}), error,
+                     ("test", decision("shell")), ("test", {"shell": None}), ("test", decision("os_version"))]
+        with patch("model_review.generate_json", side_effect=responses):
+            row = replay(self.cases["T11"], self.candidates, online=True)
+        self.assertEqual([c["stage"] for c in row["calls"][2:4]], ["review_dialogue"] * 2)
+        self.assertTrue(score(row, self.expected["T11"])["correct"])
+        self.assertGreater(sleep.call_args.args[0], 9)

@@ -2,6 +2,7 @@
 
 import json
 import os
+from copy import deepcopy
 from typing import get_args
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -107,6 +108,10 @@ def generate_json(instructions, context, schema):
     return data.get("modelVersion", model), json.loads("".join(parts))
 
 
+class EvidenceError(ValueError):
+    """Evidence failed the count, source or observation checks."""
+
+
 def resolve_evidence(evidence, feedback, matches):
     """Resolve model citations to URLs from the supplied records."""
     sources = {ticket["issue_number"]: ticket["source_url"] for ticket, _ in matches}
@@ -115,7 +120,7 @@ def resolve_evidence(evidence, feedback, matches):
         item["issue_number"] not in sources or not item["observation"].strip()
         for item in evidence
     ):
-        raise ValueError("evidence must cite one to three observations about supplied tickets")
+        raise EvidenceError("evidence must cite one to three observations about supplied tickets")
     return [
         dict(item, source_url=sources[item["issue_number"]])
         for item in evidence
@@ -199,7 +204,8 @@ Use supplied reproduction steps as trigger evidence when they are specific enoug
 Request information when key facts remain unknown, contradictory or insufficient
 for an actionable new issue. Ask one or two specific questions, each with its fact
 field and reason. Focus on remaining gaps or conflicts; build on resolved answers.
-For unknown answers, offer a concrete observation the user can perform later.
+For unknown answers, ask about a different unresolved detail when possible.
+Offer a concrete observation the user can perform later.
 Keep waiting while needed facts remain unknown, regardless of round count.
 Suggest create_new when symptoms, necessary environment and reproduction steps or
 an actionable error are clear and the current library has no credible match.
@@ -207,7 +213,8 @@ A version difference alone leaves a similar symptom unresolved. Confirm the
 environment and distinguish the trigger or reproduction behavior before new-issue
 suggestions; cite concrete behavioral differences when ruling out a candidate.
 Provide one to three evidence observations tied to supplied feedback or candidate
-numbers. Cite facts, differences and remaining gaps. Use English for observations.
+numbers. For new feedback, 0 is a valid citation for the reporter's own facts.
+Use only the feedback and current candidate numbers. Cite facts and remaining gaps. Use English for observations.
 Each observation must describe facts actually supplied for the issue it cites.
 Write every question and reason in short, clear English. Accept user answers in
 any language. When the user is away, ask a concrete check to perform on returning.
@@ -249,25 +256,29 @@ def link_questions(state, ticket):
 
 def decision_questions(state, matches, decision):
     """Require core facts before accepting either kind of final suggestion."""
-    if decision["action"] == "link_existing":
-        target = next((ticket for ticket, _ in matches if ticket["issue_number"] == decision["linked_issue_number"]), None)
-        return link_questions(state, target) if target else []
+    if not matches or decision["action"] not in ("link_existing", "create_new"):
+        return []
     facts = state["facts"]
-    detailed = facts["trigger"] or facts["error_message"] or any(
-        item["field"] == "repro_steps" and item["source_round"] > 0 and item["value"]
-        and item["value"] == facts["repro_steps"] for item in state["fact_history"]
+    linking = decision["action"] == "link_existing"
+    target = matches[0][0]
+    if linking:
+        target = next((t for t, _ in matches if t["issue_number"] == decision["linked_issue_number"]), None)
+        if not target:
+            return []  # validate_action rejects links outside the current candidates.
+    questions = link_questions(state, target)
+    steps_confirmed = linking or any(
+        item["field"] == "repro_steps" and item["source_round"] > 0 and item["value"] == facts["repro_steps"]
+        for item in state["fact_history"]
     )
-    if decision["action"] == "create_new" and matches:
-        questions = link_questions(state, matches[0][0])
-        if questions:
-            return questions
-        if detailed:
-            return []
-        return [{
-            "field": "trigger", "text": "What exact action triggers this, and how can it be reproduced?",
-            "reason": "Specific reproduction details are needed to distinguish the feedback from the current candidates.",
-        }]
-    return []
+    if facts["trigger"] or facts["error_message"] or (facts["repro_steps"] and steps_confirmed):
+        return questions
+    previous = {q["field"] for turn in state["turns"] for q in turn["questions"]}
+    if questions and ("trigger" in previous or any(q["field"] not in previous for q in questions)):
+        return questions
+    return [{
+        "field": "trigger", "text": "What exact action triggers this, and how can it be reproduced?",
+        "reason": "Specific reproduction details are needed to distinguish the feedback from the current candidates.",
+    }]
 
 
 def review_dialogue(state):
@@ -285,7 +296,13 @@ def review_dialogue(state):
                             if state["facts"][field] and ticket[field] and state["facts"][field] != ticket[field]},
         } for ticket, _ in matches],
     }
-    model, result = generate_json(DIALOGUE_INSTRUCTIONS, context, DIALOGUE_SCHEMA)
+    schema = deepcopy(DIALOGUE_SCHEMA)
+    evidence = schema["properties"]["evidence"]
+    evidence.update(minItems=1, maxItems=3)
+    evidence["items"]["properties"]["issue_number"]["enum"] = [
+        state["original_feedback"]["issue_number"], *(ticket["issue_number"] for ticket, _ in matches)
+    ]
+    model, result = generate_json(DIALOGUE_INSTRUCTIONS, context, schema)
     questions = decision_questions(state, matches, result)
     if questions:
         result.update(action="request_info", linked_issue_number=None, questions=questions, evidence=[{

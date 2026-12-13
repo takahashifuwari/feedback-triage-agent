@@ -12,7 +12,7 @@ from langgraph.types import Command
 
 from conversation import start_conversation
 from evaluate import load_json
-from model_review import extract_facts, review_dialogue
+from model_review import EvidenceError, extract_facts, review_dialogue
 from triage import baseline_action
 from workflow import build_graph
 
@@ -66,16 +66,21 @@ def paced_call(interval):
             try:
                 entry["model"], result = function(*args)
                 return result
+            except EvidenceError as exc:
+                entry["error"] = str(exc)
+                if attempt:
+                    raise
+                print("Invalid evidence. Retrying this review once.", flush=True)
             except RuntimeError as exc:
                 response = exc.__cause__
-                if not isinstance(response, HTTPError) or response.code != 429:
+                if not isinstance(response, HTTPError) or response.code not in (429, 503):
                     raise
-                entry["http_status"] = 429
+                entry["http_status"] = response.code
                 if attempt:
                     raise
                 hint = (response.headers or {}).get("Retry-After", "")
-                wait = max(interval, int(hint) if hint.isdigit() else 60)
-                print(f"HTTP 429. Retrying this step once in {wait:g}s.", flush=True)
+                wait = max(interval, int(hint) if hint.isdigit() else (60 if response.code == 429 else 10))
+                print(f"HTTP {response.code}. Retrying this step once in {wait:g}s.", flush=True)
                 next_start = perf_counter() + wait
             finally:
                 entry["seconds"] = round(perf_counter() - start, 3)
@@ -167,6 +172,7 @@ def main():
     parser.add_argument("--online", action="store_true", help="run real Gemini calls")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", action="store_true", help="keep completed Gemini cases in the output file")
+    parser.add_argument("--rerun", nargs="+", default=[], metavar="ID", help="also retest selected completed cases")
     parser.add_argument("--interval", type=float, default=6, help="minimum seconds between online requests")
     args = parser.parse_args()
     if args.online and not os.getenv("GEMINI_API_KEY"):
@@ -177,11 +183,15 @@ def main():
     cases = load_json("eval/dialogue_holdout_queries.json")["scenarios"]
     candidates = load_json("data/seed_issues.json")
     report = {"mode": mode, "cases": []}
+    if args.rerun and not args.resume:
+        parser.error("--rerun requires --resume")
     if args.resume:
         if not args.online or not output.is_file():
             parser.error("--resume needs --online and an existing report at " + str(output))
         report = json.loads(output.read_text(encoding="utf-8"))
         inputs = {case["scenario_id"]: case["feedback"] for case in cases}
+        if set(args.rerun) - inputs.keys():
+            parser.error("unknown scenario ID in --rerun")
         if report["mode"] != "gemini" or any(inputs.get(r["scenario_id"]) != r["feedback"] for r in report["cases"]):
             parser.error("the report must use the same Gemini holdout")
 
@@ -189,13 +199,17 @@ def main():
     request = paced_call(args.interval)
     for index, case in enumerate(cases, 1):
         name = case["scenario_id"]
-        if name in saved and not saved[name]["error"]:
+        if name in saved and not saved[name]["error"] and name not in args.rerun:
             print(f"Keeping {name}")
             continue
         print(f"{mode} {name} ({index}/{len(cases)})", flush=True)
         row = replay(case, candidates, args.online, request)
         if name in saved:
             previous = saved[name]
+            if not previous["error"]:
+                row["previous_result"] = {"action": previous["turns"][-1]["action"], "correct": previous.get("correct")}
+            elif "previous_result" in previous:
+                row["previous_result"] = previous["previous_result"]
             row["prior_calls"] = previous.get("prior_calls", 0) + len(previous["calls"])
             row["prior_seconds"] = previous.get("prior_seconds", 0) + previous["seconds"]
         saved[name] = row
@@ -203,7 +217,7 @@ def main():
             print(row["error"])
         if args.online:
             save_report(output, {"mode": mode, "cases": list(saved.values())})
-            if row["calls"] and row["calls"][-1].get("http_status") == 429:
+            if row["calls"] and row["calls"][-1].get("http_status") in (429, 503):
                 print(f"Paused at {name}. Progress saved to {output}. Run again with --resume.")
                 return 2
 
