@@ -1,9 +1,13 @@
+import json
 import unittest
 from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from evaluate import load_json
-from evaluate_dialogue import replay, score, summarize
+from evaluate_dialogue import main, paced_call, replay, score, summarize
 
 
 def decision(field=None, link=None):
@@ -80,3 +84,38 @@ class DialogueEvaluationTest(unittest.TestCase):
         self.assertEqual(row["turns"][-1]["round"], 2)
         self.assertTrue(row["turns"][-1]["questions"])
         self.assertTrue(score(row, self.expected["T03"])["correct"])
+
+    @patch("evaluate_dialogue.sleep")
+    def test_rate_limit_retries_only_failed_extraction(self, sleep):
+        error = RuntimeError("Gemini API returned HTTP 429")
+        error.__cause__ = HTTPError("", 429, "", {"Retry-After": "75"}, None)
+        responses = [("test", decision("trigger")), error, ("test", {"trigger": None}),
+                     ("test", decision("shell")), ("test", {"shell": None}), ("test", decision("shell"))]
+        with patch("model_review.generate_json", side_effect=responses):
+            row = replay(self.cases["T03"], self.candidates, True, paced_call(6))
+        self.assertTrue(score(row, self.expected["T03"])["correct"])
+        self.assertEqual([c["stage"] for c in row["calls"][1:3]], ["extract_facts"] * 2)
+        self.assertEqual(row["calls"][1]["http_status"], 429)
+        self.assertEqual(sleep.call_count, 5)
+        self.assertGreater(sleep.call_args_list[1].args[0], 74)
+
+    @patch.dict("os.environ", {"GEMINI_API_KEY": "test"})
+    @patch("evaluate_dialogue.sleep")
+    def test_resume_skips_completed_mistakes_and_pauses_after_second_429(self, sleep):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            completed = replay(self.cases["T01"], self.candidates, False)
+            completed["correct"] = False
+            failed = dict(completed, scenario_id="T02", feedback=self.cases["T02"]["feedback"], error="HTTP 429")
+            path.write_text(json.dumps({"mode": "gemini", "cases": [completed, failed]}))
+            args = ["evaluate_dialogue.py", "--online", "--resume", "--output", str(path)]
+            limited = HTTPError("", 429, "", {}, None)
+            with patch("sys.argv", args), patch("model_review.urlopen", side_effect=limited) as api:
+                self.assertEqual(main(), 2)
+                self.assertEqual(api.call_count, 2)
+            rows = json.loads(path.read_text(encoding="utf-8"))["cases"]
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0], completed)
+            self.assertEqual(rows[1]["scenario_id"], "T02")
+            self.assertEqual(rows[1]["error"], "Gemini API returned HTTP 429")
+            self.assertGreater(sleep.call_args.args[0], 59)

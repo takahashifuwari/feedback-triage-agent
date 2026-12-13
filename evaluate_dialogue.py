@@ -5,7 +5,8 @@ import json
 import os
 from pathlib import Path
 from statistics import median
-from time import perf_counter
+from time import perf_counter, sleep
+from urllib.error import HTTPError
 
 from langgraph.types import Command
 
@@ -48,24 +49,49 @@ def scripted_review(state):
             "linked_issue_number": link}
 
 
-def replay(case, candidates, online):
+def paced_call(interval):
+    """Space all online requests, including extraction and the next case."""
+    next_start = 0
+
+    def request(calls, function, *args):
+        nonlocal next_start
+        for attempt in range(2):
+            delay = next_start - perf_counter()
+            if delay > 0:
+                sleep(delay)
+            start = perf_counter()
+            next_start = start + interval
+            entry = {"stage": function.__name__}
+            calls.append(entry)
+            try:
+                entry["model"], result = function(*args)
+                return result
+            except RuntimeError as exc:
+                response = exc.__cause__
+                if not isinstance(response, HTTPError) or response.code != 429:
+                    raise
+                entry["http_status"] = 429
+                if attempt:
+                    raise
+                hint = (response.headers or {}).get("Retry-After", "")
+                wait = max(interval, int(hint) if hint.isdigit() else 60)
+                print(f"HTTP 429. Retrying this step once in {wait:g}s.", flush=True)
+                next_start = perf_counter() + wait
+            finally:
+                entry["seconds"] = round(perf_counter() - start, 3)
+
+    return request
+
+
+def replay(case, candidates, online, request=None):
     state = start_conversation(case["feedback"])
     config = {"configurable": {"thread_id": state["thread_id"]}}
     calls, turns = [], []
     started = perf_counter()
 
-    def call(function, *args):
-        entry = {"stage": function.__name__}
-        calls.append(entry)
-        start = perf_counter()
-        try:
-            entry["model"], result = function(*args)
-            return result
-        finally:
-            entry["seconds"] = round(perf_counter() - start, 3)
-
-    graph = build_graph(candidates, lambda s: call(review_dialogue, s) if online else scripted_review(s),
-                        extractor=(lambda *args: call(extract_facts, *args)) if online else None)
+    request = request or paced_call(0)
+    graph = build_graph(candidates, lambda s: request(calls, review_dialogue, s) if online else scripted_review(s),
+                        extractor=(lambda *args: request(calls, extract_facts, *args)) if online else None)
     command = state
     known = dict(case["feedback"])
     stalled = 0
@@ -126,14 +152,22 @@ def summarize(rows):
             "false_links_on_new": sum(r["false_link"] for r in rows if r["expected"]["action"] == "create_new"),
             "premature_new": sum(r["premature_new"] for r in rows),
             "median_terminal_rounds": median(rounds) if rounds else None,
-            "model_calls": sum(len(r["calls"]) for r in rows),
-            "seconds": round(sum(r["seconds"] for r in rows), 3)}
+            "model_calls": sum(r.get("prior_calls", 0) + len(r["calls"]) for r in rows),
+            "seconds": round(sum(r.get("prior_seconds", 0) + r["seconds"] for r in rows), 3)}
+
+
+def save_report(path, report):
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--online", action="store_true", help="run real Gemini calls")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--resume", action="store_true", help="keep completed Gemini cases in the output file")
+    parser.add_argument("--interval", type=float, default=6, help="minimum seconds between online requests")
     args = parser.parse_args()
     if args.online and not os.getenv("GEMINI_API_KEY"):
         parser.error("set GEMINI_API_KEY before running --online")
@@ -142,16 +176,38 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     cases = load_json("eval/dialogue_holdout_queries.json")["scenarios"]
     candidates = load_json("data/seed_issues.json")
-    rows = []
-    for case in cases:
-        print(f"{mode} {case['scenario_id']} ({len(rows)+1}/{len(cases)})", flush=True)
-        row = replay(case, candidates, args.online)
-        rows.append(row)
+    report = {"mode": mode, "cases": []}
+    if args.resume:
+        if not args.online or not output.is_file():
+            parser.error("--resume needs --online and an existing report at " + str(output))
+        report = json.loads(output.read_text(encoding="utf-8"))
+        inputs = {case["scenario_id"]: case["feedback"] for case in cases}
+        if report["mode"] != "gemini" or any(inputs.get(r["scenario_id"]) != r["feedback"] for r in report["cases"]):
+            parser.error("the report must use the same Gemini holdout")
+
+    saved = {r["scenario_id"]: r for r in report["cases"]}
+    request = paced_call(args.interval)
+    for index, case in enumerate(cases, 1):
+        name = case["scenario_id"]
+        if name in saved and not saved[name]["error"]:
+            print(f"Keeping {name}")
+            continue
+        print(f"{mode} {name} ({index}/{len(cases)})", flush=True)
+        row = replay(case, candidates, args.online, request)
+        if name in saved:
+            previous = saved[name]
+            row["prior_calls"] = previous.get("prior_calls", 0) + len(previous["calls"])
+            row["prior_seconds"] = previous.get("prior_seconds", 0) + previous["seconds"]
+        saved[name] = row
         if row["error"]:
             print(row["error"])
         if args.online:
-            output.write_text(json.dumps({"mode": mode, "cases": rows}, ensure_ascii=False, indent=2), encoding="utf-8")
+            save_report(output, {"mode": mode, "cases": list(saved.values())})
+            if row["calls"] and row["calls"][-1].get("http_status") == 429:
+                print(f"Paused at {name}. Progress saved to {output}. Run again with --resume.")
+                return 2
 
+    rows = [saved[case["scenario_id"]] for case in cases]
     expected = load_json("eval/dialogue_holdout_expected.json")
     for row in rows:
         row.update(score(row, expected[row["scenario_id"]]))
@@ -159,7 +215,7 @@ def main():
     passed = (len(rows) == 12 and not summary["errors"] and summary["terminal_correct"] >= 7
               and summary["waiting_correct"] == 4 and not summary["false_links_on_new"])
     report = {"mode": mode, "summary": summary, "online_numeric_gate": passed if args.online else None, "cases": rows}
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    save_report(output, report)
     print(json.dumps(summary, indent=2))
     print("Report:", output)
     if args.online:
