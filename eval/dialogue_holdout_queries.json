@@ -1,0 +1,275 @@
+{
+  "provenance": "Simulated reports and replies. Four reproductions paraphrase public seed issue summaries. Custom extensions are fictitious.",
+  "scenarios": [
+    {
+      "scenario_id": "T01",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Old text appears twice",
+        "symptom_summary": "PowerShell output sometimes appears twice in the integrated terminal.",
+        "os_version": "Windows x64 10.0.19045",
+        "vscode_version": "1.93.0-insider",
+        "shell": "PowerShell",
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "os_version": "Windows x64 10.0.22631",
+        "vscode_version": "1.93.0-insider",
+        "shell": "PowerShell",
+        "trigger": "Print more lines than the visible area, then expand and collapse the terminal view several times. Existing output lines appear twice after resizing, without running the command again.",
+        "repro_steps": [
+          "Print more lines than the visible area, then expand and collapse the terminal view several times.",
+          "Existing output lines appear twice after resizing, without running the command again."
+        ]
+      }
+    },
+    {
+      "scenario_id": "T02",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Profile export changes the prompt",
+        "symptom_summary": "The integrated terminal prompt changes after a workspace action.",
+        "os_version": null,
+        "vscode_version": "1.109.1",
+        "shell": "bash",
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "os_version": "Ubuntu 24.04",
+        "vscode_version": "1.109.1",
+        "shell": "bash",
+        "trigger": "Run my custom PromptPalette extension's Export command while a bash terminal is open. The prompt gains a literal palette token on every export. Disabling PromptPalette prevents it.",
+        "repro_steps": [
+          "Run my custom PromptPalette extension's Export command while a bash terminal is open.",
+          "The prompt gains a literal palette token on every export. Disabling PromptPalette prevents it."
+        ]
+      }
+    },
+    {
+      "scenario_id": "T03",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Slow terminal start",
+        "symptom_summary": "The terminal sometimes takes a long time to start. I have no logs.",
+        "os_version": null,
+        "vscode_version": "1.108.2",
+        "shell": null,
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "vscode_version": "1.108.2"
+      }
+    },
+    {
+      "scenario_id": "T04",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Python keeps running",
+        "symptom_summary": "A Python process keeps running in the integrated terminal when I try to stop it.",
+        "os_version": null,
+        "vscode_version": "1.85.2",
+        "shell": null,
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "os_version": "macOS Mojave 10.14.6",
+        "vscode_version": "1.85.2",
+        "trigger": "Press Ctrl+C while running a Python process in the integrated terminal. Ctrl+C does not interrupt Python there, while it works in the standalone macOS Terminal.",
+        "repro_steps": [
+          "Press Ctrl+C while running a Python process in the integrated terminal.",
+          "Ctrl+C does not interrupt Python there, while it works in the standalone macOS Terminal."
+        ]
+      }
+    },
+    {
+      "scenario_id": "T05",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Terminal history looks wrong",
+        "symptom_summary": "Some previous commands seem to be missing from the terminal history.",
+        "os_version": null,
+        "vscode_version": null,
+        "shell": "zsh",
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "shell": "zsh"
+      }
+    },
+    {
+      "scenario_id": "T06",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Terminal tab label changes",
+        "symptom_summary": "An unexpected label appears on an integrated terminal tab.",
+        "os_version": null,
+        "vscode_version": "1.109.0",
+        "shell": "PowerShell",
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "os_version": "Windows 11 23H2",
+        "vscode_version": "1.109.0",
+        "shell": "PowerShell",
+        "trigger": "Invoke my custom TabStamp extension's Stamp Selection command twice on one PowerShell tab. Every other tab receives the selected tab label. Disabling TabStamp prevents the change.",
+        "repro_steps": [
+          "Invoke my custom TabStamp extension's Stamp Selection command twice on one PowerShell tab.",
+          "Every other tab receives the selected tab label. Disabling TabStamp prevents the change."
+        ]
+      }
+    },
+    {
+      "scenario_id": "T07",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Earlier lines cannot be read",
+        "symptom_summary": "Some terminal content seems to be missing after a command finishes.",
+        "os_version": null,
+        "vscode_version": "1.101.2",
+        "shell": null,
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "os_version": "Windows x64 10.0.19045",
+        "vscode_version": "1.101.2",
+        "trigger": "Use NVDA and open the terminal accessibility buffer with Alt+F2 after generating long output. Try to scroll to the first line. Only recent output is accessible in the buffer.",
+        "repro_steps": [
+          "Use NVDA and open the terminal accessibility buffer with Alt+F2 after generating long output.",
+          "Try to scroll to the first line. Only recent output is accessible in the buffer."
+        ]
+      }
+    },
+    {
+      "scenario_id": "T08",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Terminal cursor jumps",
+        "symptom_summary": "The cursor in the integrated terminal occasionally moves unexpectedly.",
+        "os_version": null,
+        "vscode_version": "1.107.0",
+        "shell": "bash",
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "vscode_version": "1.107.0",
+        "shell": "bash"
+      }
+    },
+    {
+      "scenario_id": "T09",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Copying terminal text adds punctuation",
+        "symptom_summary": "Copied terminal text contains extra punctuation.",
+        "os_version": null,
+        "vscode_version": "1.108.0",
+        "shell": "zsh",
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "os_version": "macOS Sonoma 14.6",
+        "vscode_version": "1.108.0",
+        "shell": "zsh",
+        "trigger": "Select two terminal lines and use my custom ClipFrame extension's Copy Framed command. Pasting into a text editor adds three commas per line. Ordinary Copy preserves the text.",
+        "repro_steps": [
+          "Select two terminal lines and use my custom ClipFrame extension's Copy Framed command.",
+          "Pasting into a text editor adds three commas per line. Ordinary Copy preserves the text."
+        ]
+      }
+    },
+    {
+      "scenario_id": "T10",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Accent input produces numbers",
+        "symptom_summary": "Typing accented characters sometimes produces digits in zsh.",
+        "os_version": null,
+        "vscode_version": "1.109.0-insider",
+        "shell": "zsh",
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "os_version": "macOS Sequoia 15.1.1",
+        "vscode_version": "1.109.0-insider",
+        "shell": "zsh",
+        "trigger": "Enable shell integration with a US International keyboard layout in the integrated zsh terminal. Type a regular character, then try an accent composition. Dead key combinations produce digits.",
+        "repro_steps": [
+          "Enable shell integration with a US International keyboard layout in the integrated zsh terminal.",
+          "Type a regular character, then try an accent composition. Dead key combinations produce digits."
+        ]
+      }
+    },
+    {
+      "scenario_id": "T11",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Terminal colors change",
+        "symptom_summary": "Colors sometimes look wrong in the terminal. I cannot reproduce it yet.",
+        "os_version": null,
+        "vscode_version": null,
+        "shell": null,
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {}
+    },
+    {
+      "scenario_id": "T12",
+      "feedback": {
+        "issue_number": 0,
+        "created_at": "2026-04-01T00:00:00Z",
+        "source_url": null,
+        "title": "Terminal selection is lost",
+        "symptom_summary": "The terminal selection disappears during a workspace operation.",
+        "os_version": null,
+        "vscode_version": "1.107.1",
+        "shell": "bash",
+        "error_message": null,
+        "repro_steps": []
+      },
+      "answers": {
+        "os_version": "Ubuntu 22.04",
+        "vscode_version": "1.107.1",
+        "shell": "bash",
+        "trigger": "Select terminal output and run my custom RangeShelf extension's Pin Range command. The selection disappears and the extension logs RANGE_SHELF_42. With RangeShelf disabled it stays selected.",
+        "repro_steps": [
+          "Select terminal output and run my custom RangeShelf extension's Pin Range command.",
+          "The selection disappears and the extension logs RANGE_SHELF_42. With RangeShelf disabled it stays selected."
+        ],
+        "error_message": "RANGE_SHELF_42"
+      }
+    }
+  ]
+}
