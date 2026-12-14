@@ -4,7 +4,7 @@
 
 PR #14 于 2026-11-16 14:11:25（北京时间）合并，代码提交 `4c55432907d75a27db7f0cf17a7060882c523cd0`。用户已确认本机人工验收通过。main 的 [Actions 运行 43815070059](https://github.com/takahashifuwari/feedback-triage-agent/actions/runs/43815070059) 四组全部成功。
 
-今天核对合并提交 → 检查 main 验收 → 下载并归档评估与依赖版本 → 更新发布说明 → 创建版本标签及 Release。前三项已完成；此 PR 只更新文档与验收产物，未改业务代码。版本标签和 Release 尚未创建。发布将由仓库所有者手动完成。
+[v0.1.0 客户反馈分流 Agent](https://github.com/takahashifuwari/feedback-triage-agent/releases/tag/v0.1.0) 已于 2026-11-16 发布。下文记录首版的验收范围与结果。
 
 ## 简要知识
 
@@ -26,14 +26,6 @@ PR #14 于 2026-11-16 14:11:25（北京时间）合并，代码提交 `4c5543290
 四组环境的原始 JSON 和安装版本已保存到 [eval/day15](../eval/day15/README.md)。均完成 12/12，动作正确 4/12，首位命中 4/4，误关联 0/8。真实 Gemini 10/12 来自 Day 10 Windows 实测，本日未重新调用。
 
 首版范围为公开 VS Code 终端工单的英文反馈初筛、最多三条历史候选、三类建议及人工复核交接摘要。离线规则对冻结样例全部建议补信息，Gemini 仍有两条过早建议新建；检索库小，未验证真实业务节时收益。
-
-## 完成发布
-
-1. 审核合并本 PR，等待 main 的四组 Checks 全绿。
-2. 记录该 main 提交 SHA，作为发布目标；避免选择未验证的新提交。
-3. GitHub 仓库打开 Releases → Draft a new release。新建标签 `v0.1.0`，Target 选择验收通过的 main 提交；标题 `v0.1.0 · 客户反馈分流 Agent`。
-4. 粘贴 RELEASE_NOTES.md 内容。发布说明中的相对文档链接在 Release 页面应改成指向该标签文件的完整 GitHub 链接。
-5. 发布后核对标签 SHA、Release 页面与源码下载，再更新本记录为已发布。仓库保持当前私有范围；公开作品集需另行确认可见性及历史邮箱公开范围。
 
 ## 后续方向
 

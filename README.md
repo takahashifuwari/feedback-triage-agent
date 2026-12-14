@@ -1,136 +1,113 @@
 # 客户反馈分流 Agent
 
-面向 SaaS 客服和产品运营的反馈初筛工具。输入一条反馈，程序找出最多三条历史工单，并建议关联已有工单、补充关键信息或新建工单。网页提供候选原文、追问和可编辑的交接摘要，供经办人核对。
+面向 SaaS 客服和产品运营，帮助经办人判断一条反馈应该关联已有工单、继续补充信息，还是建议新建工单。演示库包含 30 条公开的 VS Code 集成终端工单。
 
-当前演示范围为 VS Code 集成终端，使用公开 GitHub 工单的英文摘要和链接。
+**一次补充怎样改变判断？** 在多轮评估 T07 中，用户最初只说“命令结束后少了一部分输出”。首位候选是分屏渲染问题 [#239917](https://github.com/microsoft/vscode/issues/239917)。追问后，用户补充了 Windows 版本、NVDA 和 Alt+F2 操作。程序重新检索，定位到辅助功能缓冲区无法查看早期输出的 [#254047](https://github.com/microsoft/vscode/issues/254047)。
 
-## 快速开始
+[2.0 发布说明](RELEASE_NOTES.md) · [多轮实测](eval/dialogue_results.md) · [工作流与状态](docs/v2-conversation.md) · [数据来源](data/README.md)
 
-使用 Python 3.12 或 3.13。在 GitHub 选择 **Code → Download ZIP** 后解压，或用 Git 克隆仓库。进入含 `app.py` 和 `requirements.txt` 的目录，运行：
+## 快速体验
+
+使用 Python 3.12 或 3.13。下载源码并解压，进入含 `app.py` 和 `requirements.txt` 的目录运行以下命令。
 
 ```bash
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-打开终端显示的 **Local URL**。保留 **Example → #293585 → Offline rules**，点击 **Run triage**。安装依赖后，离线模式可直接在本机运行。
-
-### 网页演示
-
-样例 [#293585](https://github.com/microsoft/vscode/issues/293585) 报告尝试在终端运行命令时没有输出。第一名候选 [#288707](https://github.com/microsoft/vscode/issues/288707) 描述的是键入的字符看不见。页面给出 **Ask for more information**，请经办人先确认字符是否可见，再决定怎样处理。
-
-![Windows 上的离线演示，样例 #293585 建议先补信息，第一名候选是 #288707](docs/images/offline-demo.png)
+打开终端显示的 **Local URL**。选择 **Example → #293585 → Offline rules**，点击 **Run triage**。离线模式会列出候选、建议和交接草稿。选择 **New feedback** 可以输入自己的英文反馈。
 
 <details>
-<summary>查看 Gemini 主案例实测截图</summary>
+<summary>查看首版 Windows 网页截图</summary>
 
-![Windows 上的 Gemini 演示，右栏显示补信息问题和可打开原文的判断依据](docs/images/gemini-demo.png)
+![离线规则建议先确认输入字符是否可见](docs/images/offline-demo.png)
+
+![Gemini 的追问与判断依据](docs/images/gemini-demo.png)
 
 </details>
 
-两张截图均来自 Day 7 的 Windows 本机演示。当前版本还可以选择 **New feedback** 输入英文反馈。提交后在 **Handoff summary** 核对、编辑并复制交接草稿。
+### 无需密钥的多轮演示
 
-## 使用 Gemini
+在项目目录另开一个终端，任选一条命令运行。演示使用预设答复与判断，实际执行检索、暂停和恢复。观察每轮候选顺序和结束状态。
 
-在启动应用的同一个终端设置 `GEMINI_API_KEY`。Windows PowerShell 可使用隐藏输入：
+| 命令 | 演示内容 |
+| --- | --- |
+| `python dialogue_demo.py link` | 补齐复现条件，建议关联历史工单 |
+| `python dialogue_demo.py new` | 发现新的扩展触发条件，建议新建 |
+| `python dialogue_demo.py unknown` | 用户连续两次无法确认，继续等待 |
+| `python dialogue_demo.py correction` | 更正先前回答，按新事实重新检索 |
+
+### 用 Gemini 继续对话
+
+在启动应用的终端设置 `GEMINI_API_KEY`。Windows PowerShell 可以隐藏输入，已启动的应用先按 Ctrl+C 停止。
 
 ```powershell
 $env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new("", (Read-Host "Gemini API Key" -AsSecureString)).Password
 python -m streamlit run app.py
 ```
 
-网页选择 **Gemini** 再提交，按右侧问题在 **Your answer** 补充信息，点击 **Submit answer** 继续检索与判断。每轮把当前事实、已发生的问答和最多三条候选交给模型，默认模型为 `gemini-3.5-flash-lite`。需要切换到账号可用且支持结构化输出的模型时，设置 `GEMINI_MODEL`。请求失败时，**Retry saved step** 继续当前步骤；**Run offline rules** 使用最新确认事实运行离线规则。
+1. 选择 **Example → #293585 → Gemini**，点击 **Run triage** 创建会话。样例描述集成终端打开后运行命令没有输出。
+2. 在 **Your answer** 用中文或英文补充信息，点击 **Submit answer** 继续原会话。可用“键入字符不可见，只能看到光标闪烁”测试，再按实际问题补充[模拟环境和复现步骤](docs/v2-conversation.md#gemini-自然语言续答)。
+3. 从 **Current details** 查看最新事实，从 **Conversation history** 核对更正记录。信息仍不足时可以停在当前问题，稍后继续。
+4. 形成建议后，编辑 **Handoff summary**，点击输入框外保存修改。**Confirm handoff** 将本地会话标记为完成。关联或新建外部工单由经办人执行。
 
-也可以在终端直接试主案例：
+默认模型为 `gemini-3.5-flash-lite`，使用 `GEMINI_MODEL` 可指定支持结构化输出的模型。请求失败时，**Retry saved step** 从失败步骤继续，**Run offline rules** 使用当前已确认事实做一次离线判断。
 
-```bash
-python triage.py 293585
-python triage.py 293585 --online
+**恢复会话**　刷新或重启后从 **Conversation** 选择原记录。网页将已提交答复、当前进度和草稿保存在 `runs/conversations.sqlite`。同一数据库共用历史列表，适合本机演示。可以用 `TRIAGE_DB_PATH` 指定路径。更换项目目录时先停止应用，再复制原来的 `runs/`。
+
+命令行也支持多轮输入。运行 `python dialogue.py 293585`，输入 `/quit` 退出并保存 JSON。跨进程继续答复请使用网页的 **Conversation**。
+
+## 工作流程
+
+```mermaid
+flowchart TD
+    A["接收反馈"] --> B["按最新事实检索历史工单"]
+    B --> C{"比较症状、触发条件和环境"}
+    C -->|关键信息不足| D["提出问题并保存进度"]
+    D -->|收到补充或更正| E["更新事实与来源轮次"]
+    E --> B
+    C -->|证据匹配| F["建议关联已有工单"]
+    C -->|信息充分且无可信匹配| G["建议新建工单"]
+    F --> H["人工核对并确认交接"]
+    G --> H
 ```
 
-## 效果评估与复跑
-
-12 条预先确定的独立样例，在「建议关联」「先补信息」「建议新建」三类各 4 条。两种模式共用 30 条种子工单与 4 条评估专用工单，按每条反馈的提交时间筛选历史记录。
-
-| 指标 | 离线规则 | Gemini 3.5 Flash Lite |
-| --- | ---: | ---: |
-| 分流动作正确 | 4/12 | 10/12 |
-| 参考工单排第一 | 4/4 | 4/4 |
-| 正确关联到参考工单 | 0/4 | 4/4 |
-| 应补信息且判断正确 | 4/4 | 2/4 |
-| 应新建且判断正确 | 0/4 | 4/4 |
-
-两种模式的候选和相似度逐项一致。离线规则把 12 条都判为先补信息。Gemini 的两条错误是把仍缺复现细节的反馈建议新建。4 条参考工单均已收入评估库。逐例输出、失败原因和指标分母见 [Day 10 评估记录](eval/day10_results.md)。
-
-```bash
-python evaluate.py --output day10-offline.json
-python evaluate.py --online --output day10-gemini.json
-python -m unittest discover -s tests -v
-```
-
-前两条命令生成逐例 JSON，在线命令使用同一终端的 `GEMINI_API_KEY`。最后一条运行自动测试。评估脚本先完成全部预测，再读取参考答案。工单字段、样例来源和参考答案见[数据说明](data/README.md)。
-
-## 发布前自动验收
-
-PR 更新和推送 main 后，GitHub Actions 会在 Windows / Linux、Python 3.12 / 3.13 运行测试、主案例和冻结评估。流程使用离线模式，无需 Gemini 密钥，并保存各环境的评估 JSON 与实际依赖版本清单。验收门槛、复跑命令和查看方法见 [Day 14 开发说明](docs/day14-verification.md)。
-
-## 分流是怎么做的
-
-1. **筛历史**。只查反馈提交前已经存在的工单。
-2. **找候选**。用工单标题和症状摘要做 TF-IDF 向量化，再用余弦相似度取最多三条正分候选。
-3. **给建议**。离线模式按首位候选的分数和 VS Code 版本执行规则。Gemini 比较候选的症状、触发条件和缺失信息。程序校验关联编号及证据引用，按已有记录补上链接。
-
-离线规则的关联条件是相似度达到 0.45 且双方有相同的 VS Code 版本。其余达到 0.25 的情况先追问。低于 0.25 或没有候选时，有复现步骤则建议新建，否则先追问。网页和命令行共用同一套分流函数。
-
-| 入口 | 用途 |
+| 模块 | 职责 |
 | --- | --- |
-| [`app.py`](app.py) | Streamlit 网页和交接摘要 |
-| [`triage.py`](triage.py) | 搜索候选、分流和单例命令行 |
-| [`history.py`](history.py) | 按提交时间筛选历史工单 |
-| [`model_review.py`](model_review.py) | 调用 Gemini 并核对返回内容 |
-| [`evaluate.py`](evaluate.py) | 独立评估、汇总和逐例输出 |
+| [history.py](history.py) / [triage.py](triage.py) | 固定首次反馈时间，用 TF-IDF 和余弦相似度检索当时可见的工单，最多返回三条正分候选 |
+| [conversation.py](conversation.py) / [model_review.py](model_review.py) | 记录事实来源，提取答复中的更正，校验结构化判断与证据编号 |
+| [workflow.py](workflow.py) / [conversation_store.py](conversation_store.py) | 用 LangGraph 编排追问循环，用 SQLite 保存检查点与页面信息 |
+| [app.py](app.py) / [conversation_ui.py](conversation_ui.py) | 展示候选、历史、可编辑摘要与人工确认入口 |
 
-## 2.0 多轮分流
+## 评估与复现
 
-2.0 网页和命令行支持 Gemini 多轮分流：检索、判断、等待答复、提取最新事实后重新检索，形成关联或新建建议与交接摘要。会话函数见 [conversation.py](conversation.py)，编排入口见 [workflow.py](workflow.py)，页面会话见 [conversation_ui.py](conversation_ui.py)，调用方式见 [多轮分流约定](docs/v2-conversation.md)。
+**2.0 多轮验收**　Gemini 对 12 组模拟反馈进行分批回放。4 组正确关联、4 组建议新建、4 组保持等待。8 组形成建议的答复轮数中位数为 2.5。T01–T09 沿用修复前的成功记录，T10–T12 用修复后的代码复测。[逐例结果与局限](eval/dialogue_results.md)
 
-网页在 **Conversation** 切换本地已保存的反馈，查看最新事实与问答历史。形成建议后编辑 **Handoff summary**，点击 **Confirm handoff** 将会话标记为完成。确认保存本次交接内容，关联或新建工单由经办人执行。
-
-网页会话与 LangGraph 检查点保存在项目的 `runs/conversations.sqlite`。刷新页面或重新启动应用后，可从 **Conversation** 继续原会话；带会话编号的页面地址恢复所选会话，首页默认打开最近创建的一条。同一个本地数据库共用历史列表，各浏览器保留自己的当前选择。继续在线答复时，在启动终端设置 `GEMINI_API_KEY`。数据库路径可通过 `TRIAGE_DB_PATH` 指定。
-
-已提交答复、事实更正、待回答问题、编辑草稿和完成状态都会保存。编辑草稿后点击输入框外使修改生效。迁移项目时先停止应用，再复制 `runs/` 目录；数据库文件由 Git 忽略。恢复和验收步骤见 [SQLite 会话恢复](docs/v2-conversation.md#sqlite-会话恢复)。
-
-在同一终端设置 `GEMINI_API_KEY` 后启动主案例，根据实际问题逐轮输入答复：
+**首版单轮对照**　另一组 12 条冻结反馈上，离线动作正确 4/12，Gemini 动作正确 10/12。两组评估分别检查首次建议和补充信息后的处理结果，样例与评分条件不同。[首版评估](eval/day10_results.md)
 
 ```bash
-python dialogue.py 293585
+python -m unittest discover -s tests -v
+python triage.py 293585
+python evaluate.py --output offline-results.json
+python evaluate_dialogue.py
 ```
 
-输入 `/quit` 保存记录并退出。每次运行将逐轮状态、事实来源、模型版本、调用次数和耗时写入本地 `runs/`；也可通过 `--output runs/my-dialogue.json` 指定位置。请求失败时可输入 `y` 重试当前检查点，沿用已提交的答复。命令行 JSON 用于查看和验收；持久恢复入口为网页的 **Conversation** 列表。
-
-安装依赖后运行四条模拟路径，查看每轮问题、候选和结束状态：
+GitHub Actions 在 Windows、Linux 和 Python 3.12、3.13 的四种组合上执行离线检查。在线复跑需要配置密钥，另存报告可保留已有结果。
 
 ```bash
-python dialogue_demo.py link
-python dialogue_demo.py new
-python dialogue_demo.py unknown
-python dialogue_demo.py correction
+python evaluate_dialogue.py --online --output runs/my-evaluation.json
 ```
 
-### 多轮评估
+中断后在原命令末尾添加 `--resume`。[评分、限流与续测](eval/dialogue_holdout.md) · [首版回归门槛](docs/day14-verification.md)
 
-执行 `python evaluate_dialogue.py` 可回放 12 组模拟场景，检查检索、追问和状态变化。设置 `GEMINI_API_KEY` 后执行 `python evaluate_dialogue.py --online`，自动按 Gemini 的实际问题提供答复，逐例保存到 `runs/dialogue-gemini.json`。运行结果包含首轮与最终动作对照、误关联、提前新建、轮次、调用次数和耗时。详见[多轮验收集和评分说明](eval/dialogue_holdout.md)。
+## 版本与许可
 
-## 许可证与版本
-
-项目代码采用 [MIT 许可证](LICENSE)。样例和评估数据保留了公开工单的原文链接及标注依据。[数据说明](data/README.md)
-
-首版功能、评估与运行方法见 [v0.1.0 发布说明](RELEASE_NOTES.md)。当前已完成验收，版本标签与 GitHub Release 待创建，状态及操作见 [Day 15 发布记录](docs/day15-release.md)。
+[2.0 版本说明](RELEASE_NOTES.md) · [v0.1.0 首版发布页](https://github.com/takahashifuwari/feedback-triage-agent/releases/tag/v0.1.0) · [MIT 许可证](LICENSE)
 
 ## 开发记录
 
 <details>
-<summary>展开 Day 1–15</summary>
+<summary>展开首版 Day 1–15</summary>
 
 | 阶段 | 进度 |
 | --- | --- |
@@ -151,5 +128,3 @@ python dialogue_demo.py correction
 | Day 15 | 核对 main 四组验收并归档逐例结果与依赖版本，准备首版发布。[发布记录](docs/day15-release.md) |
 
 </details>
-
-
